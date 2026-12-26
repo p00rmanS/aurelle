@@ -1,5 +1,6 @@
-:root{--bg:#f7f4ee;--card:#fffdf9;--ink:#17150f;--soft:#6d675a;--line:#e6e0d2;--gold:#9a7a2f;--over:#b3261e;--good:#2e7d4f}
-@media (prefers-color-scheme:dark){:root{--bg:#0e0d0b;--card:#171511;--ink:#f3eee2;--soft:#a39c8b;--line:#2b2821;--gold:#d4b163;--over:#ff6b62;--good:#6fcf97}}
+:root{color-scheme:light;--bg:#f7f4ee;--card:#fffdf9;--ink:#17150f;--soft:#6d675a;--line:#e6e0d2;--gold:#9a7a2f;--over:#b3261e;--good:#2e7d4f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e0d0b;--card:#171511;--ink:#f3eee2;--soft:#a39c8b;--line:#2b2821;--gold:#d4b163;--over:#ff6b62;--good:#6fcf97}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e0d0b;--card:#171511;--ink:#f3eee2;--soft:#a39c8b;--line:#2b2821;--gold:#d4b163;--over:#ff6b62;--good:#6fcf97}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:560px;padding:0 18px calc(150px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select{font:inherit;color:inherit}
@@ -152,3 +153,5 @@ textarea{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid v
 .jar{width:58px;height:75px;flex:none}
 #quick{max-height:70vh;overflow-y:auto}
 .hero .kept{display:block;color:var(--good)}
+.glance .jar{width:30px;height:39px}
+.set select{text-align:right;text-align-last:right}

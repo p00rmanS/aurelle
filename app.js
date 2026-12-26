@@ -93,6 +93,19 @@ try {
   try { localStorage.setItem('aurelle.broken', localStorage.getItem(KEY)); } catch { /* storage unavailable */ }
 }
 
+// Light, dark, or whatever the phone is set to.
+const THEMES = { auto: 'Same as phone', light: 'Light', dark: 'Dark' };
+const phoneDark = matchMedia('(prefers-color-scheme: dark)');
+let theme = 'auto';
+try { const t = localStorage.getItem('aurelle.theme'); if (t in THEMES) theme = t; } catch { /* storage unavailable */ }
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  const dark = theme === 'dark' || (theme === 'auto' && phoneDark.matches);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0e0d0b' : '#f7f4ee';
+}
+applyTheme();
+phoneDark.addEventListener('change', applyTheme);
+
 let tab = 'home';
 let period = 'day';
 let picked = null; // selected bar; null means the latest
@@ -292,7 +305,7 @@ const views = {
         <div class="bar thick"><i class="${bad ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${pay ? pay.note : `${money(v.left)} left this month`}</small></div>`
       : '';
-    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${charts()}${statistics(f)}
+    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${dreamsGlance()}${charts()}${statistics(f)}
       <h2>My money</h2>
       <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
@@ -327,6 +340,7 @@ const views = {
       ${group('Account', navRow('Sign up', 'data-intro="signup"', 'Guest') + navRow('Log in', 'data-intro="login"'))}
       ${group('My money', navRow('Pay schedule and savings', 'data-act="plan"') + (empty ? navRow('View a sample', 'data-act="sample"') : ''))}
       ${group('Preferences', navRow('Notifications', 'data-act="open" data-view="notifications"', remindersOn() ? 'On' : 'Off') +
+        `<label class="set"><span>Appearance</span><select id="theme">${Object.entries(THEMES).map(([k, n]) => `<option value="${k}" ${k === theme ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` +
         `<label class="set"><span>Currency</span><select id="currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`,
         'Changing currency changes the symbol only.')}
       ${group('Help', navRow('Take the tour', 'data-intro="replay"') + navRow('Send feedback', 'data-act="feedback"'))}
@@ -495,6 +509,11 @@ document.addEventListener('change', async (e) => {
   const pref = e.target.dataset.pref;
   if (pref === 'all') toggleReminders();
   else if (pref) { setNotifyPref(pref, e.target.checked); remind(); }
+  if (e.target.id === 'theme') {
+    theme = e.target.value;
+    try { localStorage.setItem('aurelle.theme', theme); } catch { /* storage unavailable */ }
+    applyTheme();
+  }
   if (e.target.id === 'currency') { state.currency = e.target.value; save(); }
   if (e.target.id === 'import' && e.target.files[0]) {
     try {

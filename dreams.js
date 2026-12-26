@@ -28,6 +28,14 @@ function jar(g) {
     <path d="${body}" fill="none" stroke="var(--soft)" stroke-width="2"/><rect x="12" y="4" width="24" height="7" rx="2" fill="none" stroke="var(--soft)" stroke-width="2"/></svg>`;
 }
 
+// The list at a glance on Home, under what can be spent today.
+function dreamsGlance() {
+  if (!state.goals.length) return '';
+  const rows = state.goals.map((g) => `<button class="row" data-act="open" data-view="goals">${jar(g)}<div>${esc(g.name)}
+    <small>${money(g.saved)} of ${money(g.target)}</small><div class="bar"><i style="width:${g.target ? Math.min(100, (g.saved / g.target) * 100) : 0}%"></i></div></div></button>`);
+  return `<h2>Bucket List</h2><div class="card glance">${rows.slice(0, 3).join('')}${rows.length > 3 ? `<button class="row" data-act="open" data-view="goals">See all ${rows.length}</button>` : ''}</div>`;
+}
+
 function dreamsView() {
   const cards = state.goals.map((g) => `<div class="card pad dream">
     <div class="dream-top">${jar(g)}<div><strong>${esc(g.name)}</strong>
