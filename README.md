@@ -12,6 +12,7 @@ Run that from the folder that contains `aurelle`, then open http://localhost:517
 
 - `index.html`, `styles.css`, `app.js`: the app
 - `intro.js`: loading screen, intro slides and the sign up / log in popup (accounts not built yet)
+- `notify.js`: bill and daily reminders (only while the app is open)
 - `manifest.json`, `sw.js`, icons: install and offline support
 
 ## Put it online

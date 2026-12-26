@@ -27,7 +27,7 @@ const today = () => iso(new Date());
 const blank = () => ({
   currency: 'PHP',
   categories: CATS.map((name, i) => ({ id: 'c' + i, name, limit: 0 })),
-  tx: [], bills: [], goals: [], plans: {},
+  tx: [], bills: [], goals: [], plans: {}, pay: 'monthly', incomes: [],
 });
 
 // Amounts are stored as integer hundredths, so sums never drift.
@@ -47,7 +47,10 @@ function clean(raw) {
   if (cats.length) s.categories = cats;
   s.tx = list(raw.tx).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date))
     .map((t) => ({ id: id(t.id), date: t.date, amount: num(t.amount), cat: id(t.cat), note: text(t.note), bill: t.bill ? id(t.bill) : '' }));
-  s.bills = list(raw.bills).map((b) => ({ id: id(b.id), name: text(b.name), amount: num(b.amount), day: Math.min(31, Math.max(1, num(b.day))) }));
+  s.bills = list(raw.bills).map((b) => ({ id: id(b.id), name: text(b.name), amount: num(b.amount), day: Math.min(31, Math.max(1, num(b.day))),
+    auto: b.auto === true, since: /^\d{4}-\d{2}-\d{2}$/.test(b.since) ? b.since : '', posted: /^\d{4}-\d{2}$/.test(b.posted) ? b.posted : '' }));
+  if (raw.pay === 'semi') s.pay = 'semi';
+  s.incomes = list(raw.incomes).map((x) => ({ id: id(x.id), name: text(x.name), amount: num(x.amount), day: Math.min(31, Math.max(1, num(x.day))) }));
   s.goals = list(raw.goals).map((g) => ({ id: id(g.id), name: text(g.name), target: num(g.target), saved: num(g.saved) }));
   for (const [k, p] of Object.entries(raw.plans || {})) {
     if (/^\d{4}-\d{2}$/.test(k) && p) s.plans[k] = { income: num(p.income), savings: num(p.savings) };
@@ -71,7 +74,64 @@ let picked = null; // selected bar; null means the latest
 let query = '';
 let cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
+// The date a monthly item falls on; short months use their last day.
+const dueDate = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+const billCat = () => state.categories.find((c) => c.name === 'Home')?.id || state.categories[0].id;
+
+// Records automatic bills that have come due since they were switched on. Each month is recorded once,
+// so deleting a recorded entry does not bring it back.
+function postBills() {
+  const now = today();
+  let added = false;
+  for (const b of state.bills.filter((x) => x.auto && x.since)) {
+    let y = Number(b.since.slice(0, 4)), m = Number(b.since.slice(5, 7)) - 1;
+    for (let d = dueDate(y, m, b.day); iso(d) <= now; d = dueDate(y, ++m, b.day)) {
+      const date = iso(d), month = date.slice(0, 7);
+      if (date < b.since || month <= b.posted) continue;
+      if (!state.tx.some((t) => t.bill === b.id && t.date.startsWith(month))) {
+        state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: billCat(), note: b.name, date });
+      }
+      b.posted = month;
+      added = true;
+    }
+  }
+  return added;
+}
+
+// Paydays are the 15th and the 30th (the last day in February).
+function cycle(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const second = dueDate(y, m, 30).getDate();
+  const [start, next] = d >= second ? [dueDate(y, m, 30), dueDate(y, m + 1, 15)]
+    : d >= 15 ? [dueDate(y, m, 15), dueDate(y, m, 30)]
+      : [dueDate(y, m - 1, 30), dueDate(y, m, 15)];
+  return { start, next };
+}
+
+// What is left until the next payday: half the monthly plan, less the bills due and spending in this cycle.
+function cycleFigures(now = new Date()) {
+  const { start, next } = cycle(now);
+  const from = iso(start), until = iso(next), at = iso(now);
+  const inCycle = (date) => date >= from && date < until;
+  let bills = 0;
+  for (const b of state.bills) {
+    for (const offset of [0, 1]) {
+      const date = iso(dueDate(start.getFullYear(), start.getMonth() + offset, b.day));
+      if (!inCycle(date)) continue;
+      const paid = state.tx.find((t) => t.bill === b.id && t.date.startsWith(date.slice(0, 7)));
+      bills += paid ? paid.amount : b.amount;
+    }
+  }
+  const spend = state.tx.filter((t) => !t.bill && inCycle(t.date));
+  const everyday = Math.round((totalIncome() - plan().savings) / 2) - bills;
+  const left = everyday - sum(spend);
+  const daysLeft = Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  const spentToday = sum(spend.filter((t) => t.date === at));
+  return { next, everyday, left, todayLeft: Math.floor((left + spentToday) / daysLeft) - spentToday };
+}
+
 const save = () => {
+  postBills();
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { alert('Could not save. Browser storage is full or blocked.'); }
   render();
@@ -83,6 +143,7 @@ const plan = () => {
   const k = Object.keys(state.plans).filter((m) => m <= monthKey()).sort().pop();
   return state.plans[k] || { income: 0, savings: 0 };
 };
+const totalIncome = () => plan().income + sum(state.incomes);
 const monthTx = () => state.tx.filter((t) => t.date.startsWith(monthKey()));
 const sum = (a) => a.reduce((n, t) => n + t.amount, 0);
 const catName = (id) => state.categories.find((c) => c.id === id)?.name || 'Other';
@@ -93,7 +154,7 @@ function figures() {
   const billsPaid = sum(tx.filter((t) => t.bill));
   const billsDue = sum(state.bills.filter((b) => !paid.has(b.id)));
   const spend = tx.filter((t) => !t.bill);
-  const everyday = plan().income - plan().savings - billsPaid - billsDue;
+  const everyday = totalIncome() - plan().savings - billsPaid - billsDue;
   const left = everyday - sum(spend);
   const now = today();
   let todayLeft = null;
@@ -145,53 +206,96 @@ function buckets() {
     }
     const a = iso(from), b = iso(to);
     const tx = state.tx.filter((t) => t.date >= a && t.date <= b).sort((p, q) => q.date.localeCompare(p.date));
-    return { label, title, tx, total: sum(tx) };
+    // The period before, cut at the same point if this one is still running, so the comparison is fair.
+    const now = today();
+    let pa, pb;
+    if (period === 'month') {
+      pa = new Date(from.getFullYear(), from.getMonth() - 1, 1);
+      const length = new Date(from.getFullYear(), from.getMonth(), 0).getDate();
+      pb = new Date(pa.getFullYear(), pa.getMonth(), now >= a && now <= b ? Math.min(Number(now.slice(8)), length) : length);
+    } else {
+      const days = period === 'day' ? 1 : 7;
+      const passed = now >= a && now <= b ? (new Date().getDay() + 6) % 7 : days - 1;
+      pa = new Date(from.getFullYear(), from.getMonth(), from.getDate() - days);
+      pb = new Date(pa.getFullYear(), pa.getMonth(), pa.getDate() + (period === 'day' ? 0 : passed));
+    }
+    const prior = sum(state.tx.filter((t) => t.date >= iso(pa) && t.date <= iso(pb)));
+    return { label, title, tx, total: sum(tx), prior, running: now >= a && now <= b };
   });
 }
 
-const views = {
-  reports() {
+function change(sel) {
+  const before = `${sel.running && period !== 'day' ? 'this time ' : ''}${period === 'day' ? 'the day before' : `last ${period}`}`;
+  if (!sel.prior) return `<small>${sel.total ? `Nothing spent ${before}` : '&nbsp;'}</small>`;
+  const pct = Math.round(((sel.total - sel.prior) / sel.prior) * 100);
+  if (!pct) return `<small>Same as ${before}</small>`;
+  return `<small><b class="pill ${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '+' : '−'}${Math.abs(pct)}%</b> spending ${pct > 0 ? 'more' : 'less'} than ${before}</small>`;
+}
+
+// Shares of this month's income, and whether everyday spending is keeping pace with the calendar.
+function statistics(f) {
+  const { savings } = plan();
+  const income = totalIncome();
+  if (!income) return '';
+  const share = (n) => Math.round((n / income) * 100);
+  const kept = income - f.spent;
+  const used = sum(f.spend);
+  const now = today().slice(0, 7);
+  const passed = monthKey() < now ? 1 : monthKey() > now ? 0 : Number(today().slice(8)) / daysIn();
+  const [tone, word, why] = used > f.everyday
+    ? ['up', 'Over budget', 'You have spent more than you planned for. Pause extra buying.']
+    : used > f.everyday * passed * 1.1
+      ? ['warn', 'Be careful', 'You are spending faster than the month is passing.']
+      : ['down', 'Good', 'Your spending is on pace.'];
+  const line = (name, amount, cls) => `<div class="row"><div><div class="split"><span>${name}</span><b class="num">${share(amount)}%</b></div>
+    <div class="bar"><i class="${cls}" style="width:${Math.min(100, Math.max(0, share(amount)))}%"></i></div><small>${money(amount)} of ${money(income)}</small></div></div>`;
+  return `<h2>How am I doing?</h2><div class="card"><div class="row"><div><b class="pill ${tone}">${word}</b><small>${why}</small></div></div>
+    ${line('Spent', f.spent, '')}${line('Not spent yet', kept, 'good')}${line('Plan to save', savings, 'good')}
+    <div class="row"><small>A common guide is to save 20% of your money. ${share(savings) >= 20 ? 'Your plan meets it.' : `Your plan is ${share(savings)}%.`}</small></div></div>`;
+}
+
+function charts() {
     const list = buckets();
     const i = picked ?? list.length - 1;
     const sel = list[i];
     const max = Math.max(...list.map((b) => b.total), 1);
-    const diff = i > 0 ? sel.total - list[i - 1].total : null;
-    const cats = state.categories.map((c) => ({ name: c.name, total: sum(sel.tx.filter((t) => t.cat === c.id)) }))
+      const cats = state.categories.map((c) => ({ name: c.name, total: sum(sel.tx.filter((t) => t.cat === c.id)) }))
       .filter((c) => c.total).sort((a, b) => b.total - a.total);
     return `<div class="seg">${[['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) =>
         `<button data-act="period" data-period="${k}" aria-pressed="${k === period}">${n}</button>`).join('')}</div>
       <div class="hero"><small>${sel.title}</small><div class="big">${money(sel.total)}</div>
-      <small>${diff === null ? '&nbsp;' : diff === 0 ? `Same as the ${period} before` : `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than the ${period} before`}</small></div>
+      ${change(sel)}</div>
       <div class="bars">${list.map((b, n) => `<button data-act="pick" data-i="${n}" aria-pressed="${n === i}" aria-label="${b.title}: ${money(b.total)}">
         <span><i style="height:${(b.total / max) * 100}%"></i></span>${b.label}</button>`).join('')}</div>
       <h2>Where it went</h2><div class="card">${cats.map((c) => `<div class="row"><div>${esc(c.name)}<div class="bar"><i style="width:${(c.total / sel.total) * 100}%"></i></div></div><span class="num">${money(c.total)}</span></div>`).join('') || '<div class="empty">No spending in this period.</div>'}</div>
       ${sel.tx.length ? `<h2>Entries</h2><div class="card">${sel.tx.map(txRow).join('')}</div>` : ''}`;
-  },
+  }
+
+const views = {
   home() {
     const f = figures();
-    if (!plan().income && !state.tx.length && !state.bills.length) {
-      return `<div class="hero"><div class="big">Hello</div><p class="muted">Let us start. It takes one minute.</p></div>
-        <div class="card"><div class="row"><b class="step">1</b><div>Type the money you get each month</div></div>
-        <div class="row"><b class="step">2</b><div>Tap “Add spending” every time you buy something</div></div>
-        <div class="row"><b class="step">3</b><div>See how much money is left</div></div></div>
-        <div class="actions center"><button class="btn primary" data-act="plan">Start: type my money</button>
-        <button class="btn" data-act="sample">Show me an example</button></div>`;
-    }
     const due = state.bills.filter((b) => !f.paid.has(b.id)).sort((a, b) => a.day - b.day);
-    const used = f.everyday > 0 ? Math.min(100, Math.max(0, ((f.everyday - f.left) / f.everyday) * 100)) : 100;
-    const main = f.todayLeft === null
-      ? ['Money left this month', f.left]
-      : f.todayLeft < 0 ? ['Too much today, over by', -f.todayLeft] : ['You can spend today', f.todayLeft];
-    return `<div class="hero"><small>${main[0]}</small><div class="big ${f.left < 0 || (f.todayLeft ?? 0) < 0 ? 'over' : ''}">${money(main[1])}</div></div>
-      <div class="card pad"><div class="split"><span>Left this month</span><b class="${f.left < 0 ? 'over' : ''}">${money(f.left)}</b></div>
-      <div class="bar thick"><i class="${f.left < 0 ? 'over' : ''}" style="width:${used}%"></i></div></div>
-      <div class="card stats"><div><small class="muted">Money in</small><b>${money(plan().income)}</b></div>
+    const started = totalIncome() || state.tx.length || state.bills.length;
+    const pay = state.pay === 'semi' && f.todayLeft !== null ? cycleFigures() : null;
+    const v = pay || f;
+    const title = v.todayLeft === null ? 'Money left this month' : v.todayLeft < 0 ? 'Too much today, over by' : 'You can spend today';
+    const amount = v.todayLeft === null ? v.left : Math.abs(v.todayLeft);
+    const bar = v.everyday > 0 ? Math.min(100, Math.max(0, ((v.everyday - v.left) / v.everyday) * 100)) : 100;
+    const top = started
+      ? `<div class="card pad"><div class="split"><span>${title}</span><b class="${v.left < 0 || (v.todayLeft ?? 0) < 0 ? 'over' : ''}">${money(amount)}</b></div>
+        <div class="bar thick"><i class="${v.left < 0 ? 'over' : ''}" style="width:${bar}%"></i></div>
+        <small class="muted">${money(v.left)} left ${pay ? `until payday on ${pay.next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'this month'}</small></div>`
+      : `<div class="actions center"><button class="btn primary" data-act="plan">Type my money</button><button class="btn" data-act="sample">Show me an example</button></div>`;
+    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${top}${charts()}${statistics(f)}
+      <h2>My money</h2>
+      <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
       <div class="actions"><button class="btn" data-act="plan">Change my money</button></div>
-      <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}</small></div>
+      <h2>Extra money every month</h2><div class="card">${state.incomes.map((x) => `<button class="row" data-act="income" data-id="${x.id}"><div>${esc(x.name)}<small>Every month on day ${x.day}</small></div><span class="num">${money(x.amount)}</span></button>`).join('') || '<div class="empty">Sideline, allowance or padala you receive.</div>'}</div>
+      <div class="actions"><button class="btn" data-act="income">Add extra money</button></div>
+      <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}${b.auto ? ' · automatic' : ''}</small></div>
         <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Paid ✓</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
-      <div class="actions"><button class="btn" data-act="bill">Add a bill</button></div>
-      <h2>Latest spending</h2><div class="card">${[...f.tx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(txRow).join('') || '<div class="empty">Nothing yet. Tap “Add spending”.</div>'}</div>`;
+      <div class="actions"><button class="btn" data-act="bill">Add a bill</button></div>`;
   },
   activity() {
     return `<input class="search" type="search" id="search" placeholder="Search note or category" value="${esc(query)}" aria-label="Search entries">
@@ -219,6 +323,8 @@ const views = {
   },
   settings() {
     return `<h2>Account</h2><p class="muted">You are using Aurelle as a guest.</p><div class="actions"><button class="btn" data-intro="signup">Sign up</button><button class="btn" data-intro="login">Log in</button><button class="btn" data-intro="replay">How it works</button></div>
+      <h2>Reminders</h2><p class="muted">Bills coming due, and an evening nudge to log your spending. They appear while Aurelle is open.</p>
+      <div class="actions"><button class="btn" data-act="reminders">${remindersOn() ? 'Turn reminders off' : 'Turn reminders on'}</button></div>
       <h2>Currency</h2><select class="search" id="currency" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <p class="muted">Changes the symbol only. Amounts are not converted.</p>
       <h2>Your data</h2><p class="muted">Stored only in this browser. Clearing browser data erases it, so export a backup now and then.</p>
@@ -261,6 +367,7 @@ const upsert = (list, item) => {
 const remove = (key, id) => { state[key] = state[key].filter((x) => x.id !== id); };
 
 const actions = {
+  reminders() { toggleReminders(); },
   period(el) { period = el.dataset.period; picked = null; render(); },
   pick(el) { picked = Number(el.dataset.i); render(); },
   month(el) { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(el.dataset.step), 1); picked = null; render(); },
@@ -280,8 +387,37 @@ const actions = {
       }, t && (() => remove('tx', t.id)));
   },
   plan() {
-    sheet('My money this month', amountField('Money I get each month', 'income', plan().income) + amountField('Money I want to save', 'savings', plan().savings),
-      (d) => { state.plans[monthKey()] = { income: toMinor(d.income), savings: toMinor(d.savings) }; });
+    const semi = state.pay === 'semi';
+    const part = (n) => (semi ? Math.round(n / 2) : n);
+    sheet('My money', `<label class="field">How often are you paid?<select name="pay"><option value="monthly">Once a month</option><option value="semi" ${semi ? 'selected' : ''}>Twice a month (15th and 30th)</option></select></label>` +
+      amountField(semi ? 'Money I get each payday' : 'Money I get each month', 'income', part(plan().income)) +
+      amountField(semi ? 'Money I save each payday' : 'Money I want to save each month', 'savings', part(plan().savings)) +
+      '<p class="muted">This repeats by itself until you change it.</p>',
+      (d) => {
+        const times = d.pay === 'semi' ? 2 : 1;
+        state.pay = d.pay === 'semi' ? 'semi' : 'monthly';
+        state.plans[monthKey()] = { income: toMinor(d.income) * times, savings: toMinor(d.savings) * times };
+      });
+    // Switching the schedule keeps the same monthly totals and relabels the boxes.
+    $('[name=pay]').onchange = (e) => {
+      const twice = e.target.value === 'semi';
+      for (const [name, label] of [['income', twice ? 'Money I get each payday' : 'Money I get each month'], ['savings', twice ? 'Money I save each payday' : 'Money I want to save each month']]) {
+        const box = $(`[name=${name}]`);
+        box.parentElement.firstChild.textContent = label;
+        if (box.value && twice !== (box.dataset.semi === '1')) box.value = twice ? box.value / 2 : box.value * 2;
+        box.dataset.semi = twice ? '1' : '0';
+      }
+    };
+    for (const name of ['income', 'savings']) $(`[name=${name}]`).dataset.semi = semi ? '1' : '0';
+  },
+  income(el) {
+    const x = state.incomes.find((i) => i.id === el.dataset.id);
+    sheet(x ? 'Change extra money' : 'Extra money every month', field('What is it?', 'name', x?.name, 'required maxlength="80"') + amountField('How much?', 'amount', x?.amount) +
+      field('Which day of the month?', 'day', x?.day || 1, 'type="number" min="1" max="31" required'),
+      (d) => {
+        if (toMinor(d.amount) <= 0) return 'Type how much it is.';
+        upsert(state.incomes, { id: x?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day) });
+      }, x && (() => remove('incomes', x.id)));
   },
   category(el) {
     const c = state.categories.find((x) => x.id === el.dataset.id);
@@ -291,10 +427,11 @@ const actions = {
   bill(el) {
     const b = state.bills.find((x) => x.id === el.dataset.id);
     sheet(b ? 'Edit bill' : 'New bill', field('Name', 'name', b?.name, 'required maxlength="80"') + amountField('Amount', 'amount', b?.amount) +
-      field('Due day of month', 'day', b?.day || 1, 'type="number" min="1" max="31" required'),
+      field('Due day of month', 'day', b?.day || 1, 'type="number" min="1" max="31" required') +
+      `<label class="check"><input type="checkbox" name="auto" ${b?.auto ? 'checked' : ''}> Record it as paid by itself on that day</label>`,
       (d) => {
         if (toMinor(d.amount) <= 0) return 'Type how much it was.';
-        upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day) });
+        upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day), auto: d.auto === 'on', since: d.auto === 'on' ? (b?.auto && b.since) || today() : '', posted: b?.posted || '' });
       }, b && (() => remove('bills', b.id)));
   },
   pay(el) {
@@ -359,5 +496,6 @@ $('#form').addEventListener('submit', (e) => {
   save();
 });
 
-render();
+// Wait for the other scripts: rendering uses the reminders in notify.js.
+document.addEventListener('DOMContentLoaded', () => { if (postBills()) save(); render(); remind(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

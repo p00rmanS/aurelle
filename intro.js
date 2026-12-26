@@ -11,6 +11,34 @@
     ['left', 'See what is left', 'Aurelle shows how much you can still spend today.'],
   ];
 
+  // A small tutorial over the home screen: shown once, replayable from Settings.
+  const TOURED = 'aurelle.toured';
+  const STEPS = [
+    ['money', 'Welcome to Aurelle', 'It helps you see where your money goes. Start by typing the money you get each month.'],
+    ['add', 'Write down spending', 'Bought something? Tap “Add spending”, type the amount and choose what it was for.'],
+    ['c6', 'Read your chart', 'Home shows your spending. Tap Daily, Weekly or Monthly, then tap a bar.'],
+    ['left', 'Stay on track', 'Add your bills and Aurelle keeps that money aside, so you know what you can spend.'],
+  ];
+  const tourBox = document.querySelector('#tour');
+  let step = 0;
+  function tour() {
+    const [icon, title, text] = STEPS[step];
+    const last = step === STEPS.length - 1;
+    tourBox.innerHTML = `<button class="x" data-intro="tour-end" aria-label="Close">✕</button>
+      <div class="badge small">${pic(icon)}</div><h2>${title}</h2><p>${text}</p>
+      <div class="dots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="tour-actions">${step ? '<button class="btn" data-intro="tour-back">Back</button>' : '<button class="btn" data-intro="tour-end">Skip</button>'}
+      <button class="btn primary" data-intro="${last ? 'tour-end' : 'tour-next'}">${last ? 'Got it' : 'Next'}</button></div>`;
+    if (!tourBox.open) tourBox.showModal();
+  }
+  function startTour() { step = 0; tour(); }
+  tourBox.addEventListener('close', () => { try { localStorage.setItem(TOURED, '1'); } catch { /* storage unavailable */ } });
+  const offerTour = () => {
+    let done = null;
+    try { done = localStorage.getItem(TOURED); } catch { /* storage unavailable */ }
+    if (!done) startTour();
+  };
+
   const root = document.querySelector('#intro');
   const popup = document.querySelector('#account');
   const close = () => {
@@ -60,7 +88,10 @@
     const what = el.dataset.intro;
     if (what === 'signup' || what === 'login') account(what);
     if (what === 'dismiss') popup.close();
-    if (what === 'guest') close();
+    if (what === 'guest') { const first = !root.hidden; close(); if (first) offerTour(); }
+    if (what === 'tour-next') { step++; tour(); }
+    if (what === 'tour-back') { step--; tour(); }
+    if (what === 'tour-end') tourBox.close();
     if (what === 'skip') welcome();
     if (what === 'next') {
       const track = root.querySelector('.track');
@@ -68,12 +99,12 @@
       if (i >= SLIDES.length - 1) welcome();
       else track.scrollTo({ left: (i + 1) * track.clientWidth, behavior: 'smooth' });
     }
-    if (what === 'replay') { root.hidden = false; document.body.classList.add('locked'); slides(); }
+    if (what === 'replay') { tab = 'home'; render(); window.scrollTo(0, 0); startTour(); }
   });
 
   document.body.classList.add('locked');
   setTimeout(() => {
-    if (seen() || hasData()) { root.hidden = true; document.body.classList.remove('locked'); }
+    if (seen() || hasData()) { root.hidden = true; document.body.classList.remove('locked'); offerTour(); }
     else slides();
   }, 1200);
 })();

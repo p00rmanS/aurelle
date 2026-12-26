@@ -9,11 +9,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <div id="intro"><div class="splash"><img src="icon.svg" alt="" width="104" height="104"><h1>Aurelle</h1><div class="loader"><i></i></div></div></div>
 <dialog id="account"></dialog>
+<dialog id="tour"></dialog>
 <header>
   <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Aurelle</span></div>
   <div class="month">
@@ -27,13 +28,13 @@
 <button class="fab" data-act="entry" aria-label="Add spending">+ <span>Add spending</span></button>
 <nav id="tabs">
   <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span></button>
-  <button data-tab="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg><span>Charts</span></button>
   <button data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>History</span></button>
   <button data-tab="budgets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9Z"/><path d="M15.5 3.7A9 9 0 0 1 20.3 8.5H15.5Z"/></svg><span>Limits</span></button>
   <button data-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/></svg><span>Savings</span></button>
 </nav>
 <dialog id="sheet"><form id="form"></form></dialog>
-<script src="app.js?v=5"></script>
-<script src="intro.js?v=5"></script>
+<script src="app.js?v=9"></script>
+<script src="notify.js?v=9"></script>
+<script src="intro.js?v=9"></script>
 </body>
 </html>

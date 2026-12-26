@@ -1,6 +1,6 @@
 // Network first, so updates show up; the cache is the offline fallback.
-const CACHE = 'aurelle-5';
-const FILES = ['./', 'index.html', 'styles.css?v=5', 'app.js?v=5', 'intro.js?v=5', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'aurelle-9';
+const FILES = ['./', 'index.html', 'styles.css?v=9', 'app.js?v=9', 'notify.js?v=9', 'intro.js?v=9', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -18,4 +18,10 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' })),
   );
+});
+
+// Tapping a reminder opens the app.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow('./'))));
 });
