@@ -233,7 +233,7 @@ function results() {
 function render() {
   $('#monthName').textContent = cursor.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   $('#view').innerHTML = (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
-  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
 }
 
 const field = (label, name, value = '', attrs = '') =>
