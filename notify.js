@@ -31,15 +31,17 @@ async function show(title, body) {
   else new Notification(title, options);
 }
 
-// Each reminder is shown at most once a day.
+// Bill and logging reminders show at most once a day; each recap shows only once.
 function remind() {
   if (!remindersOn()) return;
   const day = today();
-  const once = (kind, title, body) => {
-    if (stored(`${REMIND}.${kind}`) === day) return;
-    remember(`${REMIND}.${kind}`, day);
+  const once = (kind, title, body, stamp = day) => {
+    if (stored(`${REMIND}.${kind}`) === stamp) return;
+    remember(`${REMIND}.${kind}`, stamp);
     show(title, body).catch(() => { /* the browser refused to show it */ });
   };
+  const summary = recap();
+  if (summary) once('recap', summary.title, summary.text, summary.key);
   const bills = billAlerts();
   if (bills.length) once('bills', 'Bills to pay', bills.join('\n'));
   if (new Date().getHours() >= 18 && state.tx.length && !state.tx.some((t) => t.date === day)) {

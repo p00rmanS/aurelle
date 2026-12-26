@@ -285,17 +285,17 @@ const views = {
       ? `<div class="card pad"><div class="split"><span>${title}</span><b class="${v.left < 0 || (v.todayLeft ?? 0) < 0 ? 'over' : ''}">${money(amount)}</b></div>
         <div class="bar thick"><i class="${v.left < 0 ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${money(v.left)} left ${pay ? `until payday on ${pay.next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'this month'}</small></div>`
-      : `<div class="actions center"><button class="btn primary" data-act="plan">Type my money</button><button class="btn" data-act="sample">Show me an example</button></div>`;
-    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${top}${charts()}${statistics(f)}
+      : '';
+    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${charts()}${statistics(f)}
       <h2>My money</h2>
       <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
-      <div class="actions"><button class="btn" data-act="plan">Change my money</button></div>
+      <div class="actions"><button class="btn" data-act="plan">Edit plan</button></div>
       <h2>Extra money every month</h2><div class="card">${state.incomes.map((x) => `<button class="row" data-act="income" data-id="${x.id}"><div>${esc(x.name)}<small>Every month on day ${x.day}</small></div><span class="num">${money(x.amount)}</span></button>`).join('') || '<div class="empty">Sideline, allowance or padala you receive.</div>'}</div>
-      <div class="actions"><button class="btn" data-act="income">Add extra money</button></div>
+      <div class="actions"><button class="btn" data-act="income">Add income</button></div>
       <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}${b.auto ? ' · automatic' : ''}</small></div>
-        <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Paid ✓</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
-      <div class="actions"><button class="btn" data-act="bill">Add a bill</button></div>`;
+        <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Mark paid</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
+      <div class="actions"><button class="btn" data-act="bill">New bill</button></div>`;
   },
   activity() {
     return `<input class="search" type="search" id="search" placeholder="Search note or category" value="${esc(query)}" aria-label="Search entries">
@@ -319,17 +319,20 @@ const views = {
   goals() {
     return `<h2>Savings goals</h2><div class="card">${state.goals.map((g) => `<button class="row" data-act="goal" data-id="${g.id}"><div>${esc(g.name)}
       <small>${money(g.saved)} of ${money(g.target)}</small><div class="bar"><i style="width:${g.target ? Math.min(100, (g.saved / g.target) * 100) : 0}%"></i></div></div></button>`).join('') || '<div class="empty">No goals yet.</div>'}</div>
-      <div class="actions"><button class="btn primary" data-act="goal">New goal</button></div>`;
+      <div class="actions"><button class="btn primary" data-act="goal">Create goal</button></div>`;
   },
   settings() {
-    return `<h2>Account</h2><p class="muted">You are using Aurelle as a guest.</p><div class="actions"><button class="btn" data-intro="signup">Sign up</button><button class="btn" data-intro="login">Log in</button><button class="btn" data-intro="replay">How it works</button></div>
+    return `<h2>Account</h2><p class="muted">You are using Aurelle as a guest.</p><div class="actions"><button class="btn" data-intro="signup">Sign up</button><button class="btn" data-intro="login">Log in</button><button class="btn" data-intro="replay">Take the tour</button></div>
+      <h2>My money</h2><p class="muted">Your income, savings and pay schedule.</p>
+      <div class="actions"><button class="btn" data-act="plan">Edit plan</button>${totalIncome() || state.tx.length || state.bills.length ? '' : '<button class="btn" data-act="sample">View a sample</button>'}</div>
       <h2>Reminders</h2><p class="muted">Bills coming due, and an evening nudge to log your spending. They appear while Aurelle is open.</p>
-      <div class="actions"><button class="btn" data-act="reminders">${remindersOn() ? 'Turn reminders off' : 'Turn reminders on'}</button></div>
+      <div class="actions"><button class="btn" data-act="reminders">${remindersOn() ? 'Disable reminders' : 'Enable reminders'}</button></div>
       <h2>Currency</h2><select class="search" id="currency" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <p class="muted">Changes the symbol only. Amounts are not converted.</p>
+      <h2>Feedback</h2><p class="muted">Tell us what to fix.</p><div class="actions"><button class="btn" data-act="feedback">Send feedback</button></div>
       <h2>Your data</h2><p class="muted">Stored only in this browser. Clearing browser data erases it, so export a backup now and then.</p>
-      <div class="actions"><button class="btn" data-act="export">Export backup</button><label class="btn">Import backup<input type="file" id="import" accept=".json,application/json" hidden></label>
-      <button class="btn danger" data-act="wipe">Erase everything</button></div>`;
+      <div class="actions"><button class="btn" data-act="export">Back up data</button><label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" hidden></label>
+      <button class="btn danger" data-act="wipe">Delete all data</button></div>`;
   },
 };
 
@@ -366,7 +369,26 @@ const upsert = (list, item) => {
 };
 const remove = (key, id) => { state[key] = state[key].filter((x) => x.id !== id); };
 
+function showQuick(open) {
+  const box = $('#quick');
+  const uses = (id) => state.tx.filter((t) => t.cat === id && !t.bill).length;
+  const last = [...state.tx].reverse().find((t) => !t.bill);
+  const again = last ? `<button data-act="entry" data-cat="${last.cat}" data-amount="${last.amount}" data-note="${esc(last.note)}">Again: ${esc(last.note || catName(last.cat))} ${money(last.amount)}${pic(last.cat)}</button>` : '';
+  box.innerHTML = open ? again + [...state.categories].sort((a, b) => uses(b.id) - uses(a.id)).slice(0, 4)
+    .map((c) => `<button data-act="entry" data-cat="${c.id}">${esc(c.name)}${pic(c.id)}</button>`).join('') +
+    `<button data-act="entry">Something else${pic('c7')}</button>` : '';
+  box.hidden = !open;
+  $('.fab').classList.toggle('open', open);
+  $('.fab').setAttribute('aria-expanded', String(open));
+}
+
 const actions = {
+  feedback() { feedbackForm(); },
+  sendFeedback() { sendFeedback(); },
+  closeAsk() { closeAsk(); },
+  acceptReminders() { closeAsk(); toggleReminders(); },
+  hideRecap(el) { remember('aurelle.recap', el.dataset.key); render(); },
+  quick() { showQuick($('#quick').hidden); },
   reminders() { toggleReminders(); },
   period(el) { period = el.dataset.period; picked = null; render(); },
   pick(el) { picked = Number(el.dataset.i); render(); },
@@ -376,14 +398,15 @@ const actions = {
     const t = state.tx.find((x) => x.id === el.dataset.id);
     const date = t?.date || (today().startsWith(monthKey()) ? today() : monthKey() + '-01');
     sheet(t ? 'Change spending' : 'What did you spend?',
-      amountField('How much?', 'amount', t?.amount, 'amount') +
-      `<fieldset class="chips"><legend>What was it for?</legend>${state.categories.map((c, i) => `<label><input type="radio" name="cat" value="${c.id}" ${(t ? c.id === t.cat : i === 0) ? 'checked' : ''}><span>${pic(c.id)}${esc(c.name)}</span></label>`).join('')}</fieldset>` +
-      field('Note (you can skip this)', 'note', t?.note, 'maxlength="80"') + field('When?', 'date', date, 'type="date" required'),
+      amountField('How much?', 'amount', t?.amount || Number(el.dataset.amount) || 0, 'amount') +
+      `<fieldset class="chips"><legend>What was it for?</legend>${state.categories.map((c) => `<label><input type="radio" name="cat" value="${c.id}" ${c.id === (t?.cat || el.dataset.cat || state.categories[0].id) ? 'checked' : ''}><span>${pic(c.id)}${esc(c.name)}</span></label>`).join('')}</fieldset>` +
+      field('Note (you can skip this)', 'note', t?.note ?? el.dataset.note ?? '', 'maxlength="80"') + field('When?', 'date', date, 'type="date" required'),
       (d) => {
         const amount = toMinor(d.amount);
         if (amount <= 0) return 'Type how much it was.';
         upsert(state.tx, { id: t?.id || uid(), bill: t?.bill || '', amount, cat: d.cat, note: d.note.trim(), date: d.date });
         cursor = new Date(Number(d.date.slice(0, 4)), Number(d.date.slice(5, 7)) - 1, 1);
+        if (!t) setTimeout(offerReminders);
       }, t && (() => remove('tx', t.id)));
   },
   plan() {
@@ -449,6 +472,7 @@ const actions = {
       }, g && (() => remove('goals', g.id)));
   },
   sample() {
+    tab = 'home';
     const day = (n) => `${monthKey()}-${pad(Math.max(1, Math.min(n, new Date().getDate())))}`;
     state.plans[monthKey()] = { income: 4500000, savings: 800000 };
     [['Rent', 1200000, 5], ['Internet', 169900, 15], ['Electricity', 240000, 28]].forEach(([name, amount, d]) => state.bills.push({ id: uid(), name, amount, day: d }));
@@ -473,8 +497,10 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab]');
   if (t) { tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }
   const a = e.target.closest('[data-act]');
+  if (a?.dataset.act !== 'quick') showQuick(false);
   if (a) actions[a.dataset.act](a);
 });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showQuick(false); });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'search') { query = e.target.value; $('#results').innerHTML = results(); }
 });

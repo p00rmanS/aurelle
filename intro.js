@@ -7,15 +7,15 @@
 
   const SLIDES = [
     ['money', 'Tell us your money', 'Type how much money you get each month.'],
-    ['add', 'Tap when you spend', 'Press the big + button, type the amount, choose what it was for.'],
+    ['add', 'Tap when you spend', 'Press the + button, type the amount, choose what it was for.'],
     ['left', 'See what is left', 'Aurelle shows how much you can still spend today.'],
   ];
 
   // A small tutorial over the home screen: shown once, replayable from Settings.
   const TOURED = 'aurelle.toured';
   const STEPS = [
-    ['money', 'Welcome to Aurelle', 'It helps you see where your money goes. Start by typing the money you get each month.'],
-    ['add', 'Write down spending', 'Bought something? Tap “Add spending”, type the amount and choose what it was for.'],
+    ['money', 'Welcome to Aurelle', 'It helps you see where your money goes. Start with “Edit plan” under your chart and type the money you get.'],
+    ['add', 'Write down spending', 'Bought something? Tap +, pick what it was, and type the amount.'],
     ['c6', 'Read your chart', 'Home shows your spending. Tap Daily, Weekly or Monthly, then tap a bar.'],
     ['left', 'Stay on track', 'Add your bills and Aurelle keeps that money aside, so you know what you can spend.'],
   ];
@@ -28,7 +28,7 @@
       <div class="badge small">${pic(icon)}</div><h2>${title}</h2><p>${text}</p>
       <div class="dots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
       <div class="tour-actions">${step ? '<button class="btn" data-intro="tour-back">Back</button>' : '<button class="btn" data-intro="tour-end">Skip</button>'}
-      <button class="btn primary" data-intro="${last ? 'tour-end' : 'tour-next'}">${last ? 'Got it' : 'Next'}</button></div>`;
+      <button class="btn primary" data-intro="${last ? (totalIncome() ? 'tour-end' : 'tour-income') : 'tour-next'}">${last ? (totalIncome() ? 'Got it' : 'Add my income') : 'Next'}</button></div>`;
     if (!tourBox.open) tourBox.showModal();
   }
   function startTour() { step = 0; tour(); }
@@ -51,8 +51,8 @@
   function welcome() {
     root.innerHTML = `<div class="welcome"><img src="icon.svg" alt="" width="96" height="96"><h1>Aurelle</h1>
       <p>Your money, made simple.</p>
-      <div class="stack"><button class="cta" data-intro="signup">Sign up <span aria-hidden="true">→</span></button>
-      <button class="cta light" data-intro="login">Log in <span aria-hidden="true">→</span></button>
+      <div class="stack"><button class="cta" data-intro="signup">Sign up</button>
+      <button class="cta light" data-intro="login">Log in</button>
       <button class="link" data-intro="guest">Continue as guest</button></div></div>`;
   }
 
@@ -60,12 +60,12 @@
     root.innerHTML = `<button class="link skip" data-intro="skip">Skip</button>
       <div class="track">${SLIDES.map(([icon, title, text]) => `<section><div class="badge">${pic(icon)}</div><h2>${title}</h2><p>${text}</p></section>`).join('')}</div>
       <div class="dots" aria-hidden="true">${SLIDES.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
-      <div class="stack"><button class="cta" data-intro="next">Next <span aria-hidden="true">→</span></button></div>`;
+      <div class="stack"><button class="cta" data-intro="next">Next</button></div>`;
     const track = root.querySelector('.track');
     track.addEventListener('scroll', () => {
       const i = Math.round(track.scrollLeft / track.clientWidth);
       root.querySelectorAll('.dots i').forEach((dot, n) => dot.classList.toggle('on', n === i));
-      root.querySelector('[data-intro=next]').firstChild.textContent = i === SLIDES.length - 1 ? 'Get started ' : 'Next ';
+      root.querySelector('[data-intro=next]').textContent = i === SLIDES.length - 1 ? 'Get started' : 'Next';
     });
   }
 
@@ -77,8 +77,8 @@
       <p class="soon">Accounts are coming soon. For now, use Aurelle as a guest. Your money list stays on this device.</p>
       <label class="field">Email<input type="email" disabled></label>
       <label class="field">Password<input type="password" disabled></label>
-      <div class="stack"><button class="cta" disabled>${signup ? 'Sign up' : 'Log in'} <span aria-hidden="true">→</span></button>
-      <button class="cta light" data-intro="guest">Continue as guest <span aria-hidden="true">→</span></button></div>`;
+      <div class="stack"><button class="cta" disabled>${signup ? 'Sign up' : 'Log in'}</button>
+      <button class="cta light" data-intro="guest">Continue as guest</button></div>`;
     popup.showModal();
   }
 
@@ -92,6 +92,7 @@
     if (what === 'tour-next') { step++; tour(); }
     if (what === 'tour-back') { step--; tour(); }
     if (what === 'tour-end') tourBox.close();
+    if (what === 'tour-income') { tourBox.close(); actions.plan(); }
     if (what === 'skip') welcome();
     if (what === 'next') {
       const track = root.querySelector('.track');
