@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aurelle · Money, composed</title>
+<meta name="description" content="A private budget tracker that works offline.">
+<meta name="theme-color" content="#0e0d0b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Aurelle</span></div>
+  <div class="month">
+    <button data-act="month" data-step="-1" aria-label="Previous month">‹</button>
+    <strong id="monthName"></strong>
+    <button data-act="month" data-step="1" aria-label="Next month">›</button>
+  </div>
+</header>
+<main id="view"></main>
+<button class="fab" data-act="entry" aria-label="Add expense">+</button>
+<nav id="tabs">
+  <button data-tab="home">Home</button>
+  <button data-tab="activity">Activity</button>
+  <button data-tab="budgets">Budgets</button>
+  <button data-tab="goals">Goals</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+<dialog id="sheet"><form id="form"></form></dialog>
+<script src="app.js"></script>
+</body>
+</html>
