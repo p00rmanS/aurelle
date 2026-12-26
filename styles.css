@@ -124,3 +124,5 @@ body.locked{overflow:hidden}
 .recap>div{flex:1}
 .x-inline{padding:0 4px;color:var(--soft)}
 textarea{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
+#form [data-for][hidden]{display:none}
+#sheet{max-height:92vh;overflow-y:auto}

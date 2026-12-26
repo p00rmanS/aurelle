@@ -14,6 +14,7 @@ Run that from the folder that contains `aurelle`, then open http://localhost:517
 - `intro.js`: loading screen, intro slides and the sign up / log in popup (accounts not built yet)
 - `notify.js`: bill and daily reminders (only while the app is open)
 - `insights.js`: feedback sharing, weekly and monthly recap, reminder offer
+- `pay.js`: pay schedules, money received, and the amount for today
 - `manifest.json`, `sw.js`, icons: install and offline support
 
 ## Put it online

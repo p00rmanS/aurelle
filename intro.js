@@ -3,7 +3,7 @@
 (() => {
   const SEEN = 'aurelle.seen';
   const seen = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
-  const hasData = () => state.tx.length || state.bills.length || Object.keys(state.plans).length;
+  const hasData = () => state.tx.length || state.bills.length || Object.keys(state.plans).length || state.sources.length || state.received.length || state.mode;
 
   const SLIDES = [
     ['money', 'Tell us your money', 'Type how much money you get each month.'],
@@ -28,7 +28,7 @@
       <div class="badge small">${pic(icon)}</div><h2>${title}</h2><p>${text}</p>
       <div class="dots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
       <div class="tour-actions">${step ? '<button class="btn" data-intro="tour-back">Back</button>' : '<button class="btn" data-intro="tour-end">Skip</button>'}
-      <button class="btn primary" data-intro="${last ? (totalIncome() ? 'tour-end' : 'tour-income') : 'tour-next'}">${last ? (totalIncome() ? 'Got it' : 'Add my income') : 'Next'}</button></div>`;
+      <button class="btn primary" data-intro="${last ? (totalIncome() || state.mode ? 'tour-end' : 'tour-income') : 'tour-next'}">${last ? (totalIncome() || state.mode ? 'Got it' : 'Add my income') : 'Next'}</button></div>`;
     if (!tourBox.open) tourBox.showModal();
   }
   function startTour() { step = 0; tour(); }
