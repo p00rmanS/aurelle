@@ -1,6 +1,6 @@
 // Network first, so updates show up; the cache is the offline fallback.
-const CACHE = 'aurelle-19';
-const FILES = ['./', 'index.html', 'styles.css?v=19', 'app.js?v=19', 'pay.js?v=19', 'dreams.js?v=19', 'demo.js?v=19', 'wallets.js?v=19', 'utang.js?v=19', 'notify.js?v=19', 'insights.js?v=19', 'intro.js?v=19', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'aurelle-22';
+const FILES = ['./', 'index.html', 'styles.css?v=22', 'app.js?v=22', 'pay.js?v=22', 'dreams.js?v=22', 'demo.js?v=22', 'wallets.js?v=22', 'utang.js?v=22', 'notify.js?v=22', 'insights.js?v=22', 'intro.js?v=22', 'manifest.json', 'icon.svg', 'logos/bdo.png', 'logos/bpi.png', 'logos/cimb.png', 'logos/gcash.png', 'logos/gotyme.png', 'logos/grabpay.png', 'logos/landbank.png', 'logos/maribank.png', 'logos/maya.png', 'logos/metrobank.png', 'logos/paypal.png', 'logos/pnb.png', 'logos/rcbc.png', 'logos/securitybank.png', 'logos/shopeepay.png', 'logos/tonik.png', 'logos/unionbank.png', 'logos/uniondigital.png', 'logos/wise.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) => e.waitUntil(

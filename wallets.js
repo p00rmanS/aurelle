@@ -1,7 +1,7 @@
 'use strict';
 // Wallets: where the money sits. A balance is what was typed in, plus everything recorded against it since.
 
-// Name, initials, colour. Initials stand in for logos, which belong to each company.
+// Name, initials, colour. Logos are each company's trademark; initials stand in where there is no clear icon.
 const PROVIDERS = [
   ['Cash', '₱', '#5f7355'],
   ['GCash', 'GC', '#1668d8'], ['Maya', 'MY', '#14804a'], ['ShopeePay', 'SP', '#d8502a'], ['GrabPay', 'GP', '#0c7d46'], ['Coins.ph', 'CO', '#2b55c8'], ['PayPal', 'PP', '#1d4a8f'], ['Wise', 'WI', '#3d6b1f'],
@@ -9,9 +9,11 @@ const PROVIDERS = [
   ['BDO', 'BD', '#123f8c'], ['BPI', 'BP', '#a5192e'], ['Land Bank', 'LB', '#1c6b35'], ['Metrobank', 'MT', '#14509a'], ['PNB', 'PN', '#0f3f86'], ['China Bank', 'CB', '#a32020'], ['RCBC', 'RC', '#1a5276'], ['Security Bank', 'SB', '#35702f'], ['UnionBank', 'UB', '#c65a14'],
   ['Other', '··', '#6d675a'],
 ];
+const LOGOS = { 'Maya': 'maya', 'BDO': 'bdo', 'BPI': 'bpi', 'CIMB': 'cimb', 'GCash': 'gcash', 'GoTyme': 'gotyme', 'GrabPay': 'grabpay', 'Land Bank': 'landbank', 'MariBank': 'maribank', 'Metrobank': 'metrobank', 'PayPal': 'paypal', 'PNB': 'pnb', 'RCBC': 'rcbc', 'Security Bank': 'securitybank', 'ShopeePay': 'shopeepay', 'Tonik': 'tonik', 'UnionBank': 'unionbank', 'UnionDigital': 'uniondigital', 'Wise': 'wise' };
 const badge = (provider) => {
+  if (LOGOS[provider]) return `<img class="wbadge logo" src="logos/${LOGOS[provider]}.png" alt="">`;
   const [, initials, colour] = PROVIDERS.find((p) => p[0] === provider) || PROVIDERS.at(-1);
-  return `<span class="badge" style="background:${colour}">${initials}</span>`;
+  return `<span class="wbadge" style="background:${colour}">${initials}</span>`;
 };
 
 const walletName = (id) => state.wallets.find((w) => w.id === id)?.name || '';
@@ -62,7 +64,7 @@ function walletsView() {
 
 function walletSheet(w) {
   sheet(w ? 'Edit wallet' : 'Add wallet',
-    select('Where is it?', 'provider', Object.fromEntries(PROVIDERS.map(([n]) => [n, n])), w?.provider || 'GCash') +
+    `<fieldset class="providers"><legend>Where is it?</legend><div>${PROVIDERS.map(([n]) => `<label><input type="radio" name="provider" value="${n}" ${n === (w?.provider || 'GCash') ? 'checked' : ''}><span>${badge(n)}${n}</span></label>`).join('')}</div></fieldset>` +
     field('Your name for it (you can skip this)', 'name', w?.name, 'maxlength="40" placeholder="Salary account"') +
     field('How much is in it now?', 'balance', w ? walletBalance(w) / 100 : '', 'type="number" inputmode="decimal" step="0.01" required'),
     (d) => {

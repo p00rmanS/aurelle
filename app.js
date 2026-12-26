@@ -321,14 +321,14 @@ const views = {
         <div class="bar thick"><i class="${bad ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${pay ? pay.note : `${money(v.left)} left this month`}</small></div>`
       : '';
-    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${walletsGlance()}${utangGlance()}${dreamsGlance()}${charts()}${statistics(f)}
+    return `<div class="home"><div>${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${walletsGlance()}${utangGlance()}${dreamsGlance()}</div><div>${charts()}${statistics(f)}
       <h2>My money</h2>
       <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
       <h2>Money sources</h2>${sourceList()}
       <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}${b.auto ? ' · automatic' : ''}</small></div>
         <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Mark paid</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
-      <div class="actions"><button class="btn" data-act="bill">New bill</button></div>`;
+      <div class="actions"><button class="btn" data-act="bill">New bill</button></div></div></div>`;
   },
   activity() {
     return `<input class="search" type="search" id="search" placeholder="Search note or category" value="${esc(query)}" aria-label="Search entries">
