@@ -16,6 +16,9 @@ Run that from the folder that contains `aurelle`, then open http://localhost:517
 - `insights.js`: feedback sharing, weekly and monthly recap, reminder offer
 - `pay.js`: pay schedules, money received, and the amount for today
 - `dreams.js`: the bucket list, its jars and money set aside
+- `demo.js`: sample data to look around in, never saved
+- `wallets.js`: where the money sits
+- `utang.js`: money lent and borrowed
 - `manifest.json`, `sw.js`, icons: install and offline support
 
 ## Put it online

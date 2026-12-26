@@ -31,7 +31,7 @@ const today = () => iso(new Date());
 const blank = () => ({
   currency: 'PHP',
   categories: CATS.map((name, i) => ({ id: 'c' + i, name, limit: 0 })),
-  tx: [], bills: [], goals: [], deposits: [], plans: {}, sources: [], received: [], mode: '', mainId: '', lastUntil: '',
+  tx: [], bills: [], goals: [], deposits: [], plans: {}, sources: [], received: [], mode: '', mainId: '', lastUntil: '', wallets: [], moves: [], debts: [], lastWallet: '',
 });
 
 // Amounts are stored as integer hundredths, so sums never drift.
@@ -44,15 +44,17 @@ function clean(raw) {
   const id = (v) => String(v ?? '').replace(/[^\w-]/g, '') || uid();
   const text = (v) => String(v ?? '').slice(0, 80);
   const num = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const ref = (v) => (v ? id(v) : '');
+  const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const s = blank();
   if (CURRENCIES.includes(raw.currency)) s.currency = raw.currency;
   const cats = list(raw.categories).map((c) => ({ id: id(c.id), name: text(c.name), limit: num(c.limit) }));
   if (cats.length) s.categories = cats;
   s.tx = list(raw.tx).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date))
-    .map((t) => ({ id: id(t.id), date: t.date, amount: num(t.amount), cat: id(t.cat), note: text(t.note), bill: t.bill ? id(t.bill) : '' }));
+    .map((t) => ({ id: id(t.id), date: t.date, amount: num(t.amount), cat: id(t.cat), note: text(t.note), bill: t.bill ? id(t.bill) : '', wallet: ref(t.wallet) }));
   s.bills = list(raw.bills).map((b) => ({ id: id(b.id), name: text(b.name), amount: num(b.amount), day: Math.min(31, Math.max(1, num(b.day))),
-    auto: b.auto === true, since: /^\d{4}-\d{2}-\d{2}$/.test(b.since) ? b.since : '', posted: /^\d{4}-\d{2}$/.test(b.posted) ? b.posted : '' }));
+    auto: b.auto === true, since: /^\d{4}-\d{2}-\d{2}$/.test(b.since) ? b.since : '', posted: /^\d{4}-\d{2}$/.test(b.posted) ? b.posted : '', wallet: ref(b.wallet) }));
   s.goals = list(raw.goals).map((g) => ({ id: id(g.id), name: text(g.name), target: num(g.target), saved: num(g.saved), date: /^\d{4}-\d{2}-\d{2}$/.test(g.date) ? g.date : '' }));
   s.deposits = list(raw.deposits).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
     .map((d) => ({ id: id(d.id), goal: id(d.goal), amount: num(d.amount), date: d.date }));
@@ -65,13 +67,13 @@ function clean(raw) {
     freq: ['weekly', 'biweekly', 'semi', 'monthly'].includes(x.freq) ? x.freq : 'monthly',
     weekday: x.weekday === undefined ? 5 : num(x.weekday) % 7, anchor: date(x.anchor) || today(), d1: day(x.d1), d2: day(x.d2), day: day(x.day),
     rule: ['firstfri', 'lastfri'].includes(x.rule) ? x.rule : 'date', early: x.early === true,
-    since: date(x.since) || today().slice(0, 7) + '-01', until: date(x.until) });
+    since: date(x.since) || today().slice(0, 7) + '-01', until: date(x.until), wallet: ref(x.wallet) });
   if (Array.isArray(raw.sources)) {
     s.sources = list(raw.sources).map(source);
     s.mainId = raw.mainId ? id(raw.mainId) : '';
     if (raw.mode === 'daily' || raw.mode === 'irregular') s.mode = raw.mode;
     s.lastUntil = date(raw.lastUntil);
-    s.received = list(raw.received).filter((r) => date(r.date)).map((r) => ({ id: id(r.id), date: r.date, amount: num(r.amount), note: text(r.note) }));
+    s.received = list(raw.received).filter((r) => date(r.date)).map((r) => ({ id: id(r.id), date: r.date, amount: num(r.amount), note: text(r.note), wallet: ref(r.wallet) }));
   } else {
     const months = Object.keys(s.plans).filter((k) => s.plans[k].income).sort();
     const semi = raw.pay === 'semi';
@@ -80,6 +82,13 @@ function clean(raw) {
     s.mainId = s.sources.at(-1)?.id || '';
     s.sources.push(...list(raw.incomes).map((x) => source({ ...x, freq: 'monthly' })));
   }
+  const signed = (v) => (Number.isFinite(v) ? Math.round(v) : 0);
+  s.wallets = list(raw.wallets).map((w) => ({ id: id(w.id), name: text(w.name), provider: text(w.provider), start: signed(w.start), since: isDate(w.since) ? w.since : today() }));
+  s.moves = list(raw.moves).filter((m) => isDate(m.date)).map((m) => ({ id: id(m.id), from: id(m.from), to: id(m.to), amount: num(m.amount), date: m.date }));
+  s.debts = list(raw.debts).filter((d) => isDate(d.date)).map((d) => ({ id: id(d.id), mine: d.mine === true, person: text(d.person), amount: num(d.amount), date: d.date,
+    due: isDate(d.due) ? d.due : '', note: text(d.note), counted: d.counted === true, wallet: ref(d.wallet),
+    payments: list(d.payments).filter((p) => isDate(p.date)).map((p) => ({ id: id(p.id), amount: num(p.amount), date: p.date, wallet: ref(p.wallet) })) }));
+  s.lastWallet = ref(raw.lastWallet);
   return s;
 }
 
@@ -98,13 +107,19 @@ const THEMES = { auto: 'Same as phone', light: 'Light', dark: 'Dark' };
 const phoneDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = 'auto';
 try { const t = localStorage.getItem('aurelle.theme'); if (t in THEMES) theme = t; } catch { /* storage unavailable */ }
+const isDark = () => theme === 'dark' || (theme === 'auto' && phoneDark.matches);
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
-  const dark = theme === 'dark' || (theme === 'auto' && phoneDark.matches);
-  document.querySelector('meta[name=theme-color]').content = dark ? '#0e0d0b' : '#f7f4ee';
+  document.querySelector('meta[name=theme-color]').content = isDark() ? '#0e0d0b' : '#f7f4ee';
+}
+function setTheme(next) {
+  theme = next;
+  try { localStorage.setItem('aurelle.theme', theme); } catch { /* storage unavailable */ }
+  applyTheme();
+  render();
 }
 applyTheme();
-phoneDark.addEventListener('change', applyTheme);
+phoneDark.addEventListener('change', () => { applyTheme(); if (tab === 'settings') render(); });
 
 let tab = 'home';
 let period = 'day';
@@ -127,7 +142,7 @@ function postBills() {
       const date = iso(d), month = date.slice(0, 7);
       if (date < b.since || month <= b.posted) continue;
       if (!state.tx.some((t) => t.bill === b.id && t.date.startsWith(month))) {
-        state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: billCat(), note: b.name, date });
+        state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: billCat(), note: b.name, date, wallet: b.wallet || '' });
       }
       b.posted = month;
       added = true;
@@ -138,6 +153,7 @@ function postBills() {
 
 const save = () => {
   postBills();
+  if (demo) return render();
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { alert('Could not save. Browser storage is full or blocked.'); }
   render();
@@ -161,7 +177,7 @@ function figures() {
   const spend = tx.filter((t) => !t.bill);
   // Money put into the bucket list counts toward the savings plan; anything beyond it also leaves what can be spent.
   const aside = Math.max(plan().savings, depositsBetween(`${monthKey()}-01`, `${monthKey()}-31`));
-  const everyday = totalIncome() - aside - billsPaid - billsDue;
+  const everyday = totalIncome() - aside - billsPaid - billsDue - debtDue(`${monthKey()}-31`) + debtFlow(`${monthKey()}-01`, `${monthKey()}-31`);
   const left = everyday - sum(spend);
   const now = today();
   let todayLeft = null;
@@ -305,7 +321,7 @@ const views = {
         <div class="bar thick"><i class="${bad ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${pay ? pay.note : `${money(v.left)} left this month`}</small></div>`
       : '';
-    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${dreamsGlance()}${charts()}${statistics(f)}
+    return `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${walletsGlance()}${utangGlance()}${dreamsGlance()}${charts()}${statistics(f)}
       <h2>My money</h2>
       <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
@@ -334,17 +350,21 @@ const views = {
       <h2>Tap a category to set its limit</h2><div class="card">${catRows(f)}</div><div class="actions"><button class="btn" data-act="newCategory">Add category</button></div>`;
   },
   goals() { return dreamsView(); },
+  utang() { return utangView(); },
+  wallets() { return walletsView(); },
   settings() {
-    const empty = !(totalIncome() || state.tx.length || state.bills.length || state.sources.length || state.received.length || state.mode);
     return `<h1 class="title">Settings</h1>
       ${group('Account', navRow('Sign up', 'data-intro="signup"', 'Guest') + navRow('Log in', 'data-intro="login"'))}
-      ${group('My money', navRow('Pay schedule and savings', 'data-act="plan"') + (empty ? navRow('View a sample', 'data-act="sample"') : ''))}
-      ${group('Preferences', navRow('Notifications', 'data-act="open" data-view="notifications"', remindersOn() ? 'On' : 'Off') +
-        `<label class="set"><span>Appearance</span><select id="theme">${Object.entries(THEMES).map(([k, n]) => `<option value="${k}" ${k === theme ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` +
+      ${group('My money', navRow('Pay schedule and savings', 'data-act="plan"'))}
+      ${group('Preview', toggleRow('Sample data', 'See Aurelle filled with made-up money', 'demo', demo), 'Your own data is set aside and comes back when you switch this off.')}
+      ${group('Preferences', toggleRow('Notifications', 'Bills, payday and reminders', 'all', remindersOn()) +
+        navRow('Choose alerts', 'data-act="open" data-view="notifications"') +
+        toggleRow('Dark mode', 'Easier on the eyes at night', 'dark', isDark()) +
+        toggleRow('Match my phone', 'Follow its light or dark setting', 'auto', theme === 'auto') +
         `<label class="set"><span>Currency</span><select id="currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`,
         'Changing currency changes the symbol only.')}
       ${group('Help', navRow('Take the tour', 'data-intro="replay"') + navRow('Send feedback', 'data-act="feedback"'))}
-      ${group('Your data', navRow('Back up data', 'data-act="export"') +
+      ${demo ? '' : group('Your data', navRow('Back up data', 'data-act="export"') +
         '<label class="set"><span>Restore backup</span><b aria-hidden="true">›</b><input type="file" id="import" accept=".json,application/json" hidden></label>' +
         '<button class="set danger" data-act="wipe"><span>Delete all data</span></button>',
         'Stored only in this browser. Back it up now and then.')}`;
@@ -359,6 +379,18 @@ const views = {
   },
 };
 
+// Utang and transfers for the month being viewed.
+function moneyTrail(q) {
+  const rows = [];
+  for (const d of state.debts) {
+    rows.push([d.date, d.mine ? `Borrowed from ${d.person}` : `Lent to ${d.person}`, d.amount]);
+    for (const p of d.payments) rows.push([p.date, d.mine ? `Paid ${d.person}` : `${d.person} paid you`, p.amount]);
+  }
+  for (const m of state.moves) rows.push([m.date, `Moved ${walletName(m.from) || 'wallet'} to ${walletName(m.to) || 'wallet'}`, m.amount]);
+  const list = rows.filter(([date, name]) => date.startsWith(monthKey()) && (!q || name.toLowerCase().includes(q))).sort((a, b) => b[0].localeCompare(a[0]));
+  return list.length ? `<h2>Utang and transfers</h2><div class="card">${list.map(([date, name, amount]) => `<div class="row"><div>${esc(name)}<small>${date}</small></div><span class="num">${money(amount)}</span></div>`).join('')}</div>` : '';
+}
+
 function results() {
   const q = query.trim().toLowerCase();
   const list = monthTx().filter((t) => !q || `${t.note} ${catName(t.cat)} ${t.amount / 100}`.toLowerCase().includes(q))
@@ -366,13 +398,13 @@ function results() {
   const got = state.received.filter((r) => r.date.startsWith(monthKey()) && (!q || r.note.toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
   const put = state.deposits.filter((d) => d.date.startsWith(monthKey()) && !q).sort((a, b) => b.date.localeCompare(a.date));
   const dreams = put.length ? `<h2>Saved to bucket list · ${money(sum(put))}</h2><div class="card">${put.map((d) => `<button class="row" data-act="deposit" data-id="${d.id}">${pic('left')}<div>${esc(state.goals.find((g) => g.id === d.goal)?.name || 'Bucket list')}<small>${d.date}</small></div><span class="num">${money(d.amount)}</span></button>`).join('')}</div>` : '';
-  return `${dreams}${got.length ? `<h2>Money received · ${money(sum(got))}</h2><div class="card">${got.map((r) => `<button class="row" data-act="received" data-id="${r.id}">${pic('money')}<div>${esc(r.note || 'Money received')}<small>${r.date}</small></div><span class="num">+${money(r.amount)}</span></button>`).join('')}</div>` : ''}<h2>${list.length} entries · ${money(sum(list))}</h2><div class="card">${list.map(txRow).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
+  return `${moneyTrail(q)}${dreams}${got.length ? `<h2>Money received · ${money(sum(got))}</h2><div class="card">${got.map((r) => `<button class="row" data-act="received" data-id="${r.id}">${pic('money')}<div>${esc(r.note || 'Money received')}<small>${r.date}</small></div><span class="num">+${money(r.amount)}</span></button>`).join('')}</div>` : ''}<h2>${list.length} entries · ${money(sum(list))}</h2><div class="card">${list.map(txRow).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
 }
 
 function render() {
   $('#monthName').textContent = cursor.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-  $('#view').innerHTML = (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
-  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === (tab === 'notifications' ? 'settings' : tab) ? 'page' : 'false'));
+  $('#view').innerHTML = (demo ? '<div class="demo"><span>Sample data. Nothing here is saved.</span><button data-act="exitDemo">Exit</button></div>' : '') + (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ({ notifications: 'settings', wallets: 'home' }[tab] || tab) ? 'page' : 'false'));
 }
 
 const field = (label, name, value = '', attrs = '') =>
@@ -402,7 +434,7 @@ function showQuick(open) {
   const again = last ? `<button data-act="entry" data-cat="${last.cat}" data-amount="${last.amount}" data-note="${esc(last.note)}">Again: ${esc(last.note || catName(last.cat))} ${money(last.amount)}${pic(last.cat)}</button>` : '';
   box.innerHTML = open ? again + [...state.categories].sort((a, b) => uses(b.id) - uses(a.id)).slice(0, 4)
     .map((c) => `<button data-act="entry" data-cat="${c.id}">${esc(c.name)}${pic(c.id)}</button>`).join('') +
-    `<button data-act="entry">Something else${pic('c7')}</button><button data-act="received">Money came in${pic('money')}</button><button data-act="save">Save to bucket list${pic('left')}</button>` : '';
+    `<button data-act="entry">Something else${pic('c7')}</button><button data-act="received">Money came in${pic('money')}</button><button data-act="save">Save to bucket list${pic('left')}</button><button data-act="debt">I lent money${pic('money')}</button>` : '';
   box.hidden = !open;
   $('.fab').classList.toggle('open', open);
   $('.fab').setAttribute('aria-expanded', String(open));
@@ -426,11 +458,12 @@ const actions = {
     sheet(t ? 'Change spending' : 'What did you spend?',
       amountField('How much?', 'amount', t?.amount || Number(el.dataset.amount) || 0, 'amount') +
       `<fieldset class="chips"><legend>What was it for?</legend>${state.categories.map((c) => `<label><input type="radio" name="cat" value="${c.id}" ${c.id === (t?.cat || el.dataset.cat || state.categories[0].id) ? 'checked' : ''}><span>${pic(c.id)}${esc(c.name)}</span></label>`).join('')}</fieldset>` +
-      field('Note (you can skip this)', 'note', t?.note ?? el.dataset.note ?? '', 'maxlength="80"') + field('When?', 'date', date, 'type="date" required'),
+      walletField('Paid from', t ? t.wallet : undefined) + field('Note (you can skip this)', 'note', t?.note ?? el.dataset.note ?? '', 'maxlength="80"') + field('When?', 'date', date, 'type="date" required'),
       (d) => {
         const amount = toMinor(d.amount);
         if (amount <= 0) return 'Type how much it was.';
-        upsert(state.tx, { id: t?.id || uid(), bill: t?.bill || '', amount, cat: d.cat, note: d.note.trim(), date: d.date });
+        upsert(state.tx, { id: t?.id || uid(), bill: t?.bill || '', amount, cat: d.cat, note: d.note.trim(), date: d.date, wallet: d.wallet || '' });
+        if (d.wallet) state.lastWallet = d.wallet;
         cursor = new Date(Number(d.date.slice(0, 4)), Number(d.date.slice(5, 7)) - 1, 1);
         if (!t) setTimeout(offerReminders);
       }, t && (() => remove('tx', t.id)));
@@ -452,38 +485,27 @@ const actions = {
   bill(el) {
     const b = state.bills.find((x) => x.id === el.dataset.id);
     sheet(b ? 'Edit bill' : 'New bill', field('Name', 'name', b?.name, 'required maxlength="80"') + amountField('Amount', 'amount', b?.amount) +
-      field('Due day of month', 'day', b?.day || 1, 'type="number" min="1" max="31" required') +
+      field('Due day of month', 'day', b?.day || 1, 'type="number" min="1" max="31" required') + walletField('Paid from', b ? b.wallet : undefined) +
       `<label class="check"><input type="checkbox" name="auto" ${b?.auto ? 'checked' : ''}> Record it as paid by itself on that day</label>`,
       (d) => {
         if (toMinor(d.amount) <= 0) return 'Type how much it was.';
-        upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day), auto: d.auto === 'on', since: d.auto === 'on' ? (b?.auto && b.since) || today() : '', posted: b?.posted || '' });
+        upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day), auto: d.auto === 'on', since: d.auto === 'on' ? (b?.auto && b.since) || today() : '', posted: b?.posted || '', wallet: d.wallet || '' });
       }, b && (() => remove('bills', b.id)));
   },
   pay(el) {
     const b = state.bills.find((x) => x.id === el.dataset.id);
     const date = today().startsWith(monthKey()) ? today() : `${monthKey()}-${pad(Math.min(b.day, daysIn()))}`;
-    state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: state.categories.find((c) => c.name === 'Home')?.id || state.categories[0].id, note: b.name, date });
+    state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: state.categories.find((c) => c.name === 'Home')?.id || state.categories[0].id, note: b.name, date, wallet: b.wallet || defaultWallet() });
     save();
   },
   goal(el) { dreamSheet(state.goals.find((x) => x.id === el.dataset.id), el.dataset.name); },
   save(el) { depositSheet(el.dataset.id); },
+  wallet(el) { walletSheet(state.wallets.find((w) => w.id === el.dataset.id)); },
+  move() { moveSheet(); },
+  debt(el) { debtSheet(state.debts.find((d) => d.id === el.dataset.id), el.dataset.mine === '1'); },
+  payDebt(el) { payDebtSheet(state.debts.find((d) => d.id === el.dataset.id)); },
   deposit(el) { takeBack(el.dataset.id); },
-  sample() {
-    tab = 'home';
-    const day = (n) => `${monthKey()}-${pad(Math.max(1, Math.min(n, new Date().getDate())))}`;
-    state.plans[monthKey()] = { income: 0, savings: 800000 };
-    const main = { id: uid(), name: 'Main pay', amount: 2250000, freq: 'semi', weekday: 5, anchor: today(), d1: 15, d2: 30, day: 30, rule: 'date', early: true, since: `${monthKey()}-01`, until: '' };
-    state.sources.push(main);
-    state.mainId = main.id;
-    state.mode = '';
-    [['Rent', 1200000, 5], ['Internet', 169900, 15], ['Electricity', 240000, 28]].forEach(([name, amount, d]) => state.bills.push({ id: uid(), name, amount, day: d }));
-    [['Weekend market', 185000, 'c0', 3], ['Lunch with friends', 64000, 'c1', 8], ['Ride home', 21000, 'c2', 12], ['Pharmacy', 43000, 'c4', 18], ['Cinema', 52000, 'c5', 21], ['Coffee', 18500, 'c1', 25]]
-      .forEach(([note, amount, cat, d]) => state.tx.push({ id: uid(), note, amount, cat, date: day(d), bill: '' }));
-    state.categories[0].limit = 800000;
-    state.categories[1].limit = 400000;
-    state.goals.push({ id: uid(), name: 'Emergency fund', target: 10000000, saved: 2500000, date: `${new Date().getFullYear() + 1}-12-15` });
-    save();
-  },
+  exitDemo() { setDemo(false); },
   export() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
@@ -508,12 +530,10 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const pref = e.target.dataset.pref;
   if (pref === 'all') toggleReminders();
+  else if (pref === 'demo') setDemo(e.target.checked);
+  else if (pref === 'dark') setTheme(e.target.checked ? 'dark' : 'light');
+  else if (pref === 'auto') setTheme(e.target.checked ? 'auto' : isDark() ? 'dark' : 'light');
   else if (pref) { setNotifyPref(pref, e.target.checked); remind(); }
-  if (e.target.id === 'theme') {
-    theme = e.target.value;
-    try { localStorage.setItem('aurelle.theme', theme); } catch { /* storage unavailable */ }
-    applyTheme();
-  }
   if (e.target.id === 'currency') { state.currency = e.target.value; save(); }
   if (e.target.id === 'import' && e.target.files[0]) {
     try {

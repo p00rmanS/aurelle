@@ -28,7 +28,7 @@ function recap(now = new Date()) {
 
 function recapCard() {
   const r = monthKey() === today().slice(0, 7) ? recap() : null;
-  if (!r || stored('aurelle.recap') === r.key) return '';
+  if (!r || demo || stored('aurelle.recap') === r.key) return '';
   return `<div class="alert recap"><div><b>${r.title}</b><br>${esc(r.text)}</div>
     <button class="x-inline" data-act="hideRecap" data-key="${r.key}" aria-label="Hide">✕</button></div>`;
 }
@@ -42,7 +42,7 @@ const closeAsk = () => document.querySelector('#ask').close();
 
 // Offered once, right after the first expense, when a reminder is most useful.
 function offerReminders() {
-  if (stored('aurelle.offered') || !('Notification' in window) || Notification.permission !== 'default') return;
+  if (demo || stored('aurelle.offered') || !('Notification' in window) || Notification.permission !== 'default') return;
   remember('aurelle.offered', '1');
   ask(`<h3>Saved. Want a reminder?</h3><p class="muted">Aurelle can remind you about bills and logging while it is open.</p>
     <div class="actions"><button class="btn primary" data-act="acceptReminders">Enable reminders</button><button class="btn" data-act="closeAsk">Not now</button></div>`);

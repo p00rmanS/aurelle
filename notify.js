@@ -8,7 +8,7 @@ const remindersOn = () => 'Notification' in window && Notification.permission ==
 
 // Which reminders are wanted; all of them unless switched off.
 const NOTICES = [
-  ['bills', 'Bills due', 'Late, due today or due soon'],
+  ['bills', 'Bills and utang due', 'Late, due today or due soon'],
   ['payday', 'Payday', 'On the day your main pay is due'],
   ['log', 'Daily log', 'An evening nudge if nothing is logged'],
   ['recap', 'Weekly and monthly recap', 'A short summary of your spending'],
@@ -35,7 +35,7 @@ function billAlerts(now = new Date()) {
       break;
     }
   }
-  return alerts;
+  return [...alerts, ...debtAlerts()];
 }
 
 async function show(title, body) {
@@ -47,7 +47,7 @@ async function show(title, body) {
 
 // Bill and logging reminders show at most once a day; each recap shows only once.
 function remind() {
-  if (!remindersOn()) return;
+  if (demo || !remindersOn()) return;
   const day = today();
   const once = (kind, title, body, stamp = day) => {
     if (stored(`${REMIND}.${kind}`) === stamp) return;
@@ -60,7 +60,7 @@ function remind() {
   const summary = recap();
   if (wanted.recap && summary) once('recap', summary.title, summary.text, summary.key);
   const bills = billAlerts();
-  if (wanted.bills && bills.length) once('bills', 'Bills to pay', bills.join('\n'));
+  if (wanted.bills && bills.length) once('bills', 'Due soon', bills.join('\n'));
   if (wanted.log && new Date().getHours() >= 18 && state.tx.length && !state.tx.some((t) => t.date === day)) {
     once('log', 'Did you spend today?', 'Add it now so your money stays right.');
   }

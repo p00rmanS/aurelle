@@ -3,7 +3,7 @@
 (() => {
   const SEEN = 'aurelle.seen';
   const seen = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
-  const hasData = () => state.tx.length || state.bills.length || Object.keys(state.plans).length || state.sources.length || state.received.length || state.mode;
+  const hasData = () => state.tx.length || state.bills.length || Object.keys(state.plans).length || state.sources.length || state.received.length || state.wallets.length || state.debts.length || state.mode;
 
   const SLIDES = [
     ['money', 'Tell us your money', 'Type how much money you get each month.'],

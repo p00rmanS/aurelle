@@ -90,7 +90,7 @@ function payFigures() {
     const month = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
     const share = Math.round(savingsNow() / month);
     const keep = Math.round(sum(state.bills) / month) + Math.max(share, depositsBetween(now, now));
-    const left = earned - keep - spentToday;
+    const left = earned - keep - spentToday + debtFlow(now, now);
     return {
       everyday: earned - keep, left, todayLeft: left,
       note: earned ? `Earned ${money(earned)} today, keeping ${money(keep)} for bills and savings` : 'Tap + then “Money came in” to add what you earned today',
@@ -104,8 +104,8 @@ function payFigures() {
     const expired = state.lastUntil < now;
     const until = expired ? iso(new Date(date.getFullYear(), date.getMonth() + 1, 0)) : state.lastUntil;
     const spent = sum(state.tx.filter((t) => t.date >= first && t.date <= now));
-    const cash = receivedBetween(first, now) + scheduledBetween(first, now) - spent - depositsBetween(first, now);
-    const bills = billsBetween(monthStart(), until, true); // includes bills already late
+    const cash = receivedBetween(first, now) + scheduledBetween(first, now) - spent - depositsBetween(first, now) + debtFlow(first, now);
+    const bills = billsBetween(monthStart(), until, true) + debtDue(until); // includes bills already late
     const owed = Math.max(0, savingsNow() - depositsBetween(monthStart(), now));
     const keep = bills + Math.min(owed, Math.max(0, cash - bills));
     const left = cash - keep;
@@ -123,7 +123,7 @@ function payFigures() {
   // Only money that has arrived counts; a payday still ahead is not spendable.
   const income = main.amount + scheduledBetween(from, now, main) + receivedBetween(from, now);
   const perPay = { weekly: 12 / 52, biweekly: 12 / 26, semi: 1 / 2, monthly: 1 }[main.freq];
-  const everyday = income - Math.max(Math.round(savingsNow() * perPay), depositsBetween(from, now)) - billsBetween(from, last);
+  const everyday = income - Math.max(Math.round(savingsNow() * perPay), depositsBetween(from, now)) - billsBetween(from, last) - debtDue(last) + debtFlow(from, now);
   const spend = spendBetween(from, last);
   const left = everyday - sum(spend);
   const days = daysBetween(date, parseDate(next));
@@ -174,6 +174,7 @@ function sourceSheet(src, isMain) {
     when('monthly', select('Which day?', 'rule', { date: 'A date', firstfri: 'First Friday', lastfri: 'Last Friday' }, src?.rule ?? 'date') + select('Date (if you chose “A date”)', 'day', days, src?.day ?? 30)) +
     when('semi monthly', `<label class="check"><input type="checkbox" name="early" ${src?.early === false ? '' : 'checked'}> On a weekend, I am paid the Friday before</label>`) +
     when('irregular', field('Make my money last until', 'until', state.lastUntil >= today() ? state.lastUntil : end, 'type="date"')) +
+    when('weekly biweekly semi monthly', walletField('Goes into', src ? src.wallet : undefined)) +
     (isMain ? amountField('Money I want to save each month', 'savings', savingsNow()) : ''),
     (d) => saveSource(d, src, isMain),
     !isMain && src && (() => endSource(src)));
@@ -209,7 +210,7 @@ function saveSource(d, old, isMain) {
   const next = {
     id: old?.id || uid(), name: isMain ? old?.name || 'Main pay' : d.name.trim() || 'Other money', amount, freq: d.freq,
     weekday: Number(d.weekday), anchor: d.anchor || today(), d1: Number(d.d1), d2: Number(d.d2), day: Number(d.day),
-    rule: d.rule, early: d.early === 'on', since: old?.since || monthStart(), until: '',
+    rule: d.rule, early: d.early === 'on', since: old?.since || monthStart(), until: '', wallet: d.wallet ?? old?.wallet ?? '',
   };
   const changed = old && ['amount', 'freq', 'weekday', 'd1', 'd2', 'day', 'rule'].some((k) => old[k] !== next[k]);
   // A change starts this month; earlier months keep what was true then.
@@ -228,12 +229,12 @@ function saveSource(d, old, isMain) {
 function receivedSheet(entry) {
   sheet(entry ? 'Change money received' : 'Money came in',
     amountField('How much did you get?', 'amount', entry?.amount, 'amount') + field('From what? (you can skip this)', 'note', entry?.note, 'maxlength="80"') +
-    field('When?', 'date', entry?.date || today(), 'type="date" required') + '<p class="muted">Only add money you already have.</p>',
+    walletField('Into which wallet?', entry ? entry.wallet : undefined) + field('When?', 'date', entry?.date || today(), 'type="date" required') + '<p class="muted">Only add money you already have.</p>',
     (d) => {
       const amount = toMinor(d.amount);
       if (amount <= 0) return 'Type how much you got.';
       if (d.date > today()) return 'Add it once it arrives.';
-      upsert(state.received, { id: entry?.id || uid(), date: d.date, amount, note: d.note.trim() });
+      upsert(state.received, { id: entry?.id || uid(), date: d.date, amount, note: d.note.trim(), wallet: d.wallet || '' });
     }, entry && (() => remove('received', entry.id)));
 }
 

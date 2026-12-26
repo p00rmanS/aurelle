@@ -155,3 +155,15 @@ textarea{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid v
 .hero .kept{display:block;color:var(--good)}
 .glance .jar{width:30px;height:39px}
 .set select{text-align:right;text-align-last:right}
+.demo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:10px 14px;border:1px dashed var(--gold);border-radius:12px;font-size:13px}
+.demo button{color:var(--gold);font-weight:700}
+.badge{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
+.debt>button:first-child{flex:1;min-width:0;text-align:left}
+.debt>button:first-child>*{display:block}
+.debt small{color:var(--soft);font-size:13px}
+button.card.stats{width:100%}
+.stats b.kept{color:var(--good)}
+.stats b.over{color:var(--over)}
+h2+.glance,.glance{margin-bottom:14px}
+.title{margin-bottom:14px}
+circle{stroke-linecap:butt}
