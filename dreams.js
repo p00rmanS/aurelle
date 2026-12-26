@@ -1,8 +1,21 @@
 'use strict';
 // Bucket List: things being saved for, each shown as a jar that fills up.
 
-const IDEAS = ['Trip to Japan', 'New phone', 'A house', 'Start a business', 'Emergency fund'];
+const IDEAS = ['Emergency fund', 'Trip to Japan', 'New phone', 'Motorcycle', 'House down payment', 'Wedding', 'Concert', 'Start a business'];
 const depositsBetween = (from, to) => sum(state.deposits.filter((d) => d.date >= from && d.date <= to));
+
+// Things people commonly save for, by category, with other words they might type.
+const DREAMS = {
+  Popular: ['Emergency fund', 'New phone', 'Trip to Japan', 'House down payment', 'Engagement ring', 'Wedding', 'Motorcycle', 'Car', 'Start a business', 'Concert'].map((n) => [n, '']),
+  'Security': [['Emergency fund', 'ipon rainy day'], ['Tuition', 'school college matrikula'], ['Health check-up', 'hospital medical'], ['Dental braces', 'dentist teeth'], ['Eye glasses or LASIK', 'salamin eyes'], ['Christmas fund', 'pasko aguinaldo'], ['Retirement', 'pension'], ['Insurance premium', 'life health'], ['Family emergency', ''], ['Pet care', 'vet dog cat'], ['Debt payoff', 'utang loan'], ['Moving out', 'lipat'], ['Legal and documents', 'passport visa papers'], ['Board exam review', 'reviewer prc']],
+  'Travel': [['Trip to Japan', 'tokyo osaka'], ['Trip to Korea', 'seoul'], ['Trip to Hong Kong', 'disneyland'], ['Trip to Singapore', ''], ['Trip to Taiwan', 'taipei'], ['Trip to Thailand', 'bangkok phuket'], ['Trip to Vietnam', 'danang hanoi'], ['Trip to Bali', 'indonesia'], ['Trip to China', 'shanghai beijing'], ['Trip to Dubai', 'uae'], ['Trip to Australia', 'sydney melbourne'], ['Trip to USA', 'america'], ['Trip to Canada', ''], ['Europe trip', 'paris italy schengen'], ['Boracay', 'beach'], ['Palawan', 'el nido coron'], ['Siargao', 'surf'], ['Bohol', 'chocolate hills panglao'], ['Cebu', 'oslob moalboal'], ['Baguio', ''], ['Batanes', ''], ['Sagada', ''], ['La Union', 'elyu surf'], ['Davao', ''], ['Plane ticket', 'flight'], ['Cruise', 'ship'], ['Staycation', 'hotel'], ['Road trip', '']],
+  'Home': [['House down payment', 'bahay lot'], ['Condo', 'unit'], ['Lot', 'lupa land'], ['Home renovation', 'repair paint'], ['Aircon', 'cooling'], ['Refrigerator', 'ref fridge'], ['Washing machine', 'laundry'], ['Television', 'tv'], ['Furniture', 'sofa table'], ['Bed and mattress', 'kama'], ['Kitchen upgrade', 'stove oven'], ['Solar panels', ''], ['Water heater', 'shower'], ['CCTV and security', 'camera'], ['Gate or fence', ''], ['Roof repair', 'bubong']],
+  'Gadgets and wheels': [['New phone', 'iphone android samsung'], ['Laptop', 'computer macbook'], ['Desktop PC', 'computer gaming'], ['Tablet', 'ipad'], ['Gaming console', 'playstation ps5 switch xbox'], ['Camera', 'gopro dslr'], ['Drone', ''], ['Headphones', 'earphones airpods'], ['Smartwatch', 'watch'], ['Motorcycle', 'motor scooter'], ['Car', 'sasakyan kotse'], ['Bicycle', 'bike'], ['E-bike', 'ebike'], ['Car repair', 'maintenance'], ['Driving lessons and license', 'lto']],
+  'Family and milestones': [['Wedding', 'kasal'], ['Engagement ring', 'proposal'], ['Honeymoon', ''], ['Baby', 'birth newborn panganganak'], ['Christening', 'binyag'], ['Debut', '18th birthday'], ['Birthday party', 'handaan'], ['Graduation', ''], ['Anniversary', ''], ['Family vacation', 'outing'], ['Gift for parents', 'nanay tatay mama papa'], ['Parents allowance fund', 'sustento'], ['Kids education', 'anak school'], ['Fiesta or reunion', '']],
+  'Experiences': [['Concert', 'tickets kpop'], ['Music festival', ''], ['Ski trip', 'skiing snow'], ['Special dinner', 'restaurant date'], ['Skydiving', ''], ['Diving course', 'scuba freediving'], ['Surf lessons', ''], ['Hike Mt. Pulag', 'mountain'], ['Marathon', 'running'], ['Gym membership', 'fitness workout'], ['Sports gear', 'basketball badminton pickleball'], ['Theme park', 'enchanted kingdom disneyland'], ['Cooking class', 'baking'], ['Language course', 'japanese korean english'], ['Music lessons', 'guitar piano'], ['Online course', 'training certification']],
+  'Style and hobbies': [['New shoes', 'sneakers sapatos'], ['Bag', ''], ['Watch', 'relo'], ['Jewelry or gold', 'alahas ginto'], ['Skincare and beauty', 'derma salon'], ['Tattoo', ''], ['Wardrobe refresh', 'clothes damit'], ['Collectibles', 'toys figures cards'], ['Aquarium', 'fish'], ['Garden and plants', 'plantita'], ['Art supplies', 'drawing'], ['Instrument', 'guitar keyboard']],
+  'Business and investing': [['Start a business', 'negosyo capital puhunan'], ['Sari-sari store', 'tindahan'], ['Online shop', 'reselling'], ['Food cart', 'franchise'], ['Milk tea or coffee shop', 'cafe'], ['Carinderia', 'eatery food'], ['Laundry shop', ''], ['Water refilling station', ''], ['Piso WiFi', ''], ['Farm or livestock', 'manok baboy'], ['Delivery motorcycle', 'rider'], ['Work equipment', 'va freelance setup'], ['Investment fund', 'stocks uitf'], ['Pag-IBIG MP2', 'savings'], ['Cryptocurrency fund', 'crypto']],
+};
 
 // What to put in, and how often, to reach a dream by its date.
 function dreamPlan(g) {
@@ -56,6 +69,7 @@ function dreamSheet(g, name = '') {
       upsert(state.goals, { id: g?.id || uid(), name: d.name.trim(), target: toMinor(d.target), saved: toMinor(d.saved), date: d.date });
       tab = 'goals';
     }, g && (() => { remove('goals', g.id); state.deposits = state.deposits.filter((x) => x.goal !== g.id); }));
+  if (!g) suggest('name', DREAMS);
 }
 
 function depositSheet(id) {

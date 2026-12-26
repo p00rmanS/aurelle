@@ -4,15 +4,66 @@
 // Name, initials, colour. Logos are each company's trademark; initials stand in where there is no clear icon.
 const PROVIDERS = [
   ['Cash', '₱', '#5f7355'],
-  ['GCash', 'GC', '#1668d8'], ['Maya', 'MY', '#14804a'], ['ShopeePay', 'SP', '#d8502a'], ['GrabPay', 'GP', '#0c7d46'], ['Coins.ph', 'CO', '#2b55c8'], ['PayPal', 'PP', '#1d4a8f'], ['Wise', 'WI', '#3d6b1f'],
-  ['MariBank', 'MB', '#d9561f'], ['GoTyme', 'GT', '#0b6f78'], ['Tonik', 'TK', '#7a36c4'], ['UnionDigital', 'UD', '#c4611a'], ['UNOBank', 'UN', '#44308f'], ['OFBank', 'OF', '#1f5f99'], ['CIMB', 'CI', '#9c1c2b'],
+  ['GCash', 'GC', '#1668d8'], ['Maya', 'MY', '#14804a'], ['ShopeePay', 'SP', '#d8502a'], ['GrabPay', 'GP', '#0c7d46'], ['Coins.ph', 'CO', '#2b55c8'], ['PayPal', 'PP', '#1d4a8f'], ['Wise', 'WI', '#3d6b1f'], ['Payoneer', 'PO', '#b8461b'],
+  ['MariBank', 'MB', '#d9561f'], ['GoTyme', 'GT', '#0b6f78'], ['Tonik', 'TK', '#7a36c4'], ['UnionDigital', 'UD', '#c4611a'], ['CIMB', 'CI', '#9c1c2b'],
   ['BDO', 'BD', '#123f8c'], ['BPI', 'BP', '#a5192e'], ['Land Bank', 'LB', '#1c6b35'], ['Metrobank', 'MT', '#14509a'], ['PNB', 'PN', '#0f3f86'], ['China Bank', 'CB', '#a32020'], ['RCBC', 'RC', '#1a5276'], ['Security Bank', 'SB', '#35702f'], ['UnionBank', 'UB', '#c65a14'],
-  ['Other', '··', '#6d675a'],
+  ['Other', '+', '#6d675a'],
 ];
 const LOGOS = { 'Maya': 'maya', 'BDO': 'bdo', 'BPI': 'bpi', 'CIMB': 'cimb', 'GCash': 'gcash', 'GoTyme': 'gotyme', 'GrabPay': 'grabpay', 'Land Bank': 'landbank', 'MariBank': 'maribank', 'Metrobank': 'metrobank', 'PayPal': 'paypal', 'PNB': 'pnb', 'RCBC': 'rcbc', 'Security Bank': 'securitybank', 'ShopeePay': 'shopeepay', 'Tonik': 'tonik', 'UnionBank': 'unionbank', 'UnionDigital': 'uniondigital', 'Wise': 'wise' };
+// Which group each place belongs to, and other words people might type to find it.
+const GROUPS = {
+  'E-wallets': ['GCash', 'Maya', 'ShopeePay', 'GrabPay', 'Coins.ph', 'PayPal', 'Wise', 'Payoneer'],
+  'Digital banks': ['Maya', 'MariBank', 'GoTyme', 'Tonik', 'UnionDigital'],
+  Banks: ['BDO', 'BPI', 'Land Bank', 'Metrobank', 'PNB', 'China Bank', 'RCBC', 'Security Bank', 'UnionBank', 'CIMB'],
+};
+const ALSO = { BPI: 'bank of the philippine islands', BDO: 'banco de oro', 'Land Bank': 'landbank lbp', ShopeePay: 'shopee', MariBank: 'seabank shopee', GrabPay: 'grab', Maya: 'paymaya', PNB: 'philippine national bank', Cash: 'wallet pitaka' };
+
+// A search box and group tabs above the tiles.
+function pickProvider() {
+  const tiles = $('#form .providers>div');
+  tiles.tabIndex = -1; // a scrolling list otherwise takes focus and draws a box round itself
+  tiles.blur();
+  const bar = document.createElement('section'); // not a div: the tile grid styles those
+  bar.innerHTML = `<input class="search" type="search" placeholder="Type to find a bank or e-wallet" aria-label="Find a bank or e-wallet">
+    <div class="suggest tabs">${['All', ...Object.keys(GROUPS)].map((g) => `<button type="button" aria-pressed="${g === 'All'}">${g}</button>`).join('')}</div>`;
+  tiles.before(bar);
+  const search = bar.querySelector('input');
+  let group = 'All';
+  const show = () => {
+    const q = search.value.trim().toLowerCase();
+    for (const label of tiles.children) {
+      const name = label.querySelector('input').value;
+      // Typing looks everywhere; otherwise the chosen group applies.
+      label.hidden = name !== 'Other' && (q ? !`${name} ${ALSO[name] || ''}`.toLowerCase().includes(q) : group !== 'All' && !GROUPS[group].includes(name));
+    }
+    // Nothing matches: choose "Add your own" and carry the typing over.
+    if (q && [...tiles.children].every((l) => l.hidden || l.querySelector('input').value === 'Other')) {
+      const other = tiles.querySelector('input[value=Other]');
+      other.checked = true;
+      $('#form [name=custom]').value = search.value.trim();
+      other.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  };
+  bar.onclick = (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    group = e.target.textContent;
+    search.value = '';
+    bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.target));
+    show();
+  };
+  search.addEventListener('input', show);
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+}
+
+const known = (provider) => provider !== 'Other' && PROVIDERS.some((p) => p[0] === provider);
+// A bank of your own gets the first letters of its name.
+const initialsOf = (name) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+};
 const badge = (provider) => {
   if (LOGOS[provider]) return `<img class="wbadge logo" src="logos/${LOGOS[provider]}.png" alt="">`;
-  const [, initials, colour] = PROVIDERS.find((p) => p[0] === provider) || PROVIDERS.at(-1);
+  const [, initials, colour] = PROVIDERS.find((p) => p[0] === provider) || [provider, esc(initialsOf(provider)), '#6d675a'];
   return `<span class="wbadge" style="background:${colour}">${initials}</span>`;
 };
 
@@ -63,16 +114,24 @@ function walletsView() {
 }
 
 function walletSheet(w) {
+  const chosen = !w ? 'GCash' : known(w.provider) ? w.provider : 'Other';
   sheet(w ? 'Edit wallet' : 'Add wallet',
-    `<fieldset class="providers"><legend>Where is it?</legend><div>${PROVIDERS.map(([n]) => `<label><input type="radio" name="provider" value="${n}" ${n === (w?.provider || 'GCash') ? 'checked' : ''}><span>${badge(n)}${n}</span></label>`).join('')}</div></fieldset>` +
-    field('Your name for it (you can skip this)', 'name', w?.name, 'maxlength="40" placeholder="Salary account"') +
-    field('How much is in it now?', 'balance', w ? walletBalance(w) / 100 : '', 'type="number" inputmode="decimal" step="0.01" required'),
+    `<fieldset class="providers"><legend>Where is it?</legend><div>${PROVIDERS.map(([n]) => `<label><input type="radio" name="provider" value="${n}" ${n === chosen ? 'checked' : ''}><span>${badge(n)}${n === 'Other' ? 'Add your own' : n}</span></label>`).join('')}</div></fieldset>` +
+    `<div id="ownBank">${field('Name of your bank or wallet', 'custom', w && !known(w.provider) && w.provider !== 'Other' ? w.provider : '', 'maxlength="40"')}</div>` +
+    field('Your name for it (you can skip this)', 'name', w?.name, 'maxlength="40"') +
+    field('Amount', 'balance', w ? walletBalance(w) / 100 : '', 'type="number" inputmode="decimal" step="0.01" required'),
     (d) => {
       const balance = toMinor(d.balance);
-      const next = { id: w?.id || uid(), provider: d.provider, name: d.name.trim() || d.provider, start: w?.start || 0, since: w?.since || today() };
+      const provider = d.provider === 'Other' ? d.custom.trim() : d.provider;
+      if (!provider) return 'Type the name of your bank or wallet.';
+      const next = { id: w?.id || uid(), provider, name: d.name.trim() || provider, start: w?.start || 0, since: w?.since || today() };
       next.start = w ? w.start + balance - walletBalance(w) : balance;
       upsert(state.wallets, next);
     }, w && (() => remove('wallets', w.id)));
+  pickProvider();
+  const own = () => { $('#ownBank').hidden = $('#form [name=provider]:checked')?.value !== 'Other'; };
+  $('#form .providers').addEventListener('change', own);
+  own();
 }
 
 function moveSheet() {

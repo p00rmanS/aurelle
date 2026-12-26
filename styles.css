@@ -120,7 +120,12 @@ body.locked{overflow:hidden}
 .alert{margin:0 0 10px;padding:12px 14px;border:1px solid var(--gold);border-radius:14px;background:var(--card);font-size:14px}
 #quick{position:fixed;right:max(18px,calc(50% - 262px));bottom:calc(142px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:3}
 #quick[hidden]{display:none}
-#quick button{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;box-shadow:0 6px 18px #0005}
+#quick{width:min(320px,calc(100% - 36px));padding:14px;gap:8px;align-items:stretch;border:1px solid var(--line);border-radius:20px;background:var(--bg);box-shadow:0 0 0 100vmax #0007}
+#quick h3{margin:0;font:400 12px system-ui;text-transform:uppercase;letter-spacing:.12em;color:var(--soft)}
+#quick .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#quick .tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:8px 4px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:12px;line-height:1.2;text-align:center}
+#quick .again{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:13px;text-align:left}
+#quick .again span{flex:1;min-width:0}
 .recap{display:flex;gap:10px;align-items:flex-start}
 .recap>div{flex:1}
 .x-inline{padding:0 4px;color:var(--soft)}
@@ -172,7 +177,7 @@ circle{stroke-linecap:butt}
 .providers legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:13px}
 .providers>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:232px;overflow-y:auto}
 .providers label{position:relative;cursor:pointer}
-.providers input{position:absolute;opacity:0;inset:0}
+.providers label input{position:absolute;opacity:0;inset:0}
 .providers label>span{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;padding:8px 2px;border:1px solid var(--line);border-radius:12px;font-size:12px;text-align:center}
 .providers input:checked+span{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 .providers input:focus-visible+span{outline:2px solid var(--gold)}
@@ -191,3 +196,36 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   #view:not(:has(.home)){max-width:680px;margin:0 auto}
   .home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
 }
+.suggest{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
+.suggest button{padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px}
+.suggest.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}
+.suggest.tabs button{flex:none;border-color:transparent;background:none;color:var(--soft)}
+.suggest.tabs button[aria-pressed=true]{border-color:var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.suggest:not(.tabs) button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.providers label[hidden]{display:none}
+.providers .search{margin:0 0 8px}
+.providers .suggest.tabs{margin:0 0 8px}
+#ownBank[hidden]{display:none}
+.note.hint{margin:-2px 0 8px}
+.month #monthName{min-width:92px;padding:6px 8px;border-radius:10px;color:var(--ink);font-size:14px;font-weight:700}
+.month #monthName:hover{background:var(--card)}
+#cal{margin:calc(68px + env(safe-area-inset-top)) auto auto;width:min(360px,calc(100% - 24px));max-height:calc(100vh - 100px);overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink)}
+#cal::backdrop{background:rgba(0,0,0,.45)}
+.calnav{display:flex;align-items:center;justify-content:space-between}
+.calnav button{padding:2px 16px;font-size:22px;color:var(--gold)}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;text-align:center}
+.calgrid small{color:var(--soft);font-size:11px}
+.calgrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;height:40px;padding:0;border:1px solid transparent;border-radius:10px;font-size:14px}
+.calgrid button.now{color:var(--gold);font-weight:700}
+.calgrid button[aria-pressed=true]{border-color:var(--gold);background:var(--card)}
+.calgrid span{display:flex;gap:2px;height:5px}
+#cal i{display:inline-block;width:5px;height:5px;flex:none;border-radius:50%;background:var(--soft)}
+#cal i.in{background:#5fbf85}
+#cal i.due{background:#e5645a}
+#cal i.goal{background:var(--gold)}
+.calkey{margin:10px 0;text-align:center;font-size:11px;color:var(--soft)}
+.calkey i{margin:0 4px 1px 10px}
+.callist{max-height:180px;overflow-y:auto}
+.calmonths{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0 2px}
+.calmonths button{height:34px;padding:0;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.calmonths button[aria-pressed=true]{border-color:var(--gold);background:var(--gold);color:var(--bg);font-weight:700}

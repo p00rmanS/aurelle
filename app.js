@@ -305,6 +305,9 @@ const navRow = (label, attrs, value = '') => `<button class="set" ${attrs}><span
 const toggleRow = (label, text, key, on, off = false) =>
   `<label class="set ${off ? 'dim' : ''}"><span>${label}<small>${text}</small></span><input type="checkbox" role="switch" class="switch" data-pref="${key}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
 
+const wide = matchMedia('(min-width: 960px)');
+wide.addEventListener('change', () => render());
+
 const views = {
   home() {
     const f = figures();
@@ -321,14 +324,19 @@ const views = {
         <div class="bar thick"><i class="${bad ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${pay ? pay.note : `${money(v.left)} left this month`}</small></div>`
       : '';
-    return `<div class="home"><div>${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}${walletsGlance()}${utangGlance()}${dreamsGlance()}</div><div>${charts()}${statistics(f)}
+    const lead = `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}`;
+    const glances = `${walletsGlance()}${utangGlance()}${dreamsGlance()}`;
+    const report = `${charts()}${statistics(f)}`;
+    const records = `
       <h2>My money</h2>
       <div class="card stats"><div><small class="muted">Money in</small><b>${money(totalIncome())}</b></div>
       <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
       <h2>Money sources</h2>${sourceList()}
       <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}${b.auto ? ' · automatic' : ''}</small></div>
         <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Mark paid</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
-      <div class="actions"><button class="btn" data-act="bill">New bill</button></div></div></div>`;
+      <div class="actions"><button class="btn" data-act="bill">New bill</button></div>`;
+    // A wide screen puts the report on the left and the rest beside it, so neither column is left half empty.
+    return wide.matches ? `<div class="home"><div>${lead}${report}</div><div>${glances}${records}</div></div>` : lead + glances + report + records;
   },
   activity() {
     return `<input class="search" type="search" id="search" placeholder="Search note or category" value="${esc(query)}" aria-label="Search entries">
@@ -356,7 +364,7 @@ const views = {
     return `<h1 class="title">Settings</h1>
       ${group('Account', navRow('Sign up', 'data-intro="signup"', 'Guest') + navRow('Log in', 'data-intro="login"'))}
       ${group('My money', navRow('Pay schedule and savings', 'data-act="plan"'))}
-      ${group('Preview', toggleRow('Sample data', 'See Aurelle filled with made-up money', 'demo', demo), 'Your own data is set aside and comes back when you switch this off.')}
+      ${group('Preview', toggleRow('Sample data', 'Made-up money, a different income each time', 'demo', demo), 'Your own data is set aside and comes back when you switch this off.')}
       ${group('Preferences', toggleRow('Notifications', 'Bills, payday and reminders', 'all', remindersOn()) +
         navRow('Choose alerts', 'data-act="open" data-view="notifications"') +
         toggleRow('Dark mode', 'Easier on the eyes at night', 'dark', isDark()) +
@@ -403,7 +411,7 @@ function results() {
 
 function render() {
   $('#monthName').textContent = cursor.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-  $('#view').innerHTML = (demo ? '<div class="demo"><span>Sample data. Nothing here is saved.</span><button data-act="exitDemo">Exit</button></div>' : '') + (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
+  $('#view').innerHTML = (demo ? `<div class="demo"><span>Sample data. Nothing here is saved.</span><button data-act="exitDemo">Exit</button></div>` : '') + (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ({ notifications: 'settings', wallets: 'home' }[tab] || tab) ? 'page' : 'false'));
 }
 
@@ -421,6 +429,69 @@ function sheet(title, body, onSave, onDelete) {
   $('#sheet').showModal();
 }
 
+// Common bills by category, each with other words people might type for it.
+const BILLS = {
+  Utilities: [['Electricity', 'electric kuryente light meralco veco davao'], ['Water', 'tubig maynilad manila water'], ['Internet', 'wifi pldt converge globe sky'],
+    ['Phone plan', 'mobile postpaid load globe smart dito'], ['LPG', 'gas gasul']],
+  'Cards and pay later': [['Credit card', 'bpi bdo metrobank rcbc card visa mastercard'], ['SPayLater', 'shopee pay later shopeepay'], ['SLoan', 'shopee loan shopeepay'],
+    ['LazPayLater', 'lazada pay later'], ['TikTok PayLater', 'tiktok shop'], ['GCash loan', 'ggives gloan gcredit'], ['Maya Credit', 'maya loan easy'],
+    ['BillEase', 'installment loan'], ['Atome', 'pay later installment'], ['Home Credit', 'installment appliance phone']],
+  'Home and school': [['Rent', 'house apartment upa boarding'], ['Association dues', 'condo hoa'], ['Tuition', 'school matrikula'],
+    ['Motorcycle or car', 'motor hulog installment amortization'], ['Loan', 'utang bank salary loan']],
+  Subscriptions: [['Netflix', 'streaming'], ['YouTube Premium', 'video'], ['Disney+', 'disney plus streaming'], ['Spotify', 'music'], ['Viu', 'kdrama streaming'],
+    ['Prime Video', 'amazon streaming'], ['HBO Max', 'streaming'], ['Vivamax', 'vmx streaming'], ['iWant', 'abs-cbn streaming'], ['Crunchyroll', 'anime'],
+    ['Apple Music', 'music'], ['iCloud storage', 'apple'], ['Google One', 'storage drive'], ['ChatGPT', 'ai'], ['Canva Pro', 'design'], ['Microsoft 365', 'office word excel'],
+    ['CapCut Pro', 'video editing'], ['PlayStation Plus', 'games ps5'], ['Xbox Game Pass', 'games'], ['Gym membership', 'fitness workout'], ['Yoga or pilates', 'fitness class']],
+  'Government and insurance': [['SSS', 'contribution'], ['Pag-IBIG', 'contribution housing loan'], ['PhilHealth', 'contribution'], ['Insurance', 'life health vul']],
+};
+
+// How many single-letter slips separate two words.
+function slips(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+// Exact matches first (every typed word appears); failing that, near-misses for typos.
+function matches(all, q) {
+  const typed = q.split(/\s+/);
+  const text = ([label, words]) => `${label} ${words}`.toLowerCase();
+  const exact = all.filter((c) => typed.every((t) => text(c).includes(t)));
+  if (exact.length) return { found: exact.slice(0, 8), guess: false };
+  const near = (t, word) => t.length >= 3 && slips(t, word) <= (t.length >= 6 ? 2 : 1);
+  return { found: all.filter((c) => text(c).split(/\s+/).some((word) => typed.some((t) => near(t, word)))).slice(0, 5), guess: true };
+}
+
+// Tap-to-fill suggestions under a text box: pick a category, or type and matches from all of them appear.
+function suggest(name, groups) {
+  const input = $(`#form [name=${name}]`);
+  const box = document.createElement('div');
+  input.closest('label').after(box);
+  const all = [...new Map(Object.values(groups).flat()).entries()];
+  let group = Object.keys(groups)[0];
+  const chip = (label, attrs = '') => `<button type="button" ${attrs}>${esc(label)}</button>`;
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    const typed = q && !all.some(([label]) => label.toLowerCase() === q);
+    const { found, guess } = typed ? matches(all, q) : { found: groups[group], guess: false };
+    const hint = !typed || (found.length && !guess) ? '' : `<p class="note hint">${found.length ? 'Did you mean:' : `No match for “${esc(input.value.trim())}”. Save to keep it as your own.`}</p>`;
+    box.innerHTML = (typed ? '' : `<div class="suggest tabs">${Object.keys(groups).map((g) => chip(g, `data-group="${g}" aria-pressed="${g === group}"`)).join('')}</div>`) +
+      `${hint}<div class="suggest">${found.map(([label]) => chip(label, `aria-pressed="${label.toLowerCase() === q}"`)).join('')}</div>`;
+  };
+  box.onclick = (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.group) group = button.dataset.group;
+    else input.value = button.textContent;
+    show();
+  };
+  input.addEventListener('input', show);
+  show();
+}
+
 const upsert = (list, item) => {
   const i = list.findIndex((x) => x.id === item.id);
   if (i < 0) list.push(item); else list[i] = item;
@@ -431,10 +502,11 @@ function showQuick(open) {
   const box = $('#quick');
   const uses = (id) => state.tx.filter((t) => t.cat === id && !t.bill).length;
   const last = [...state.tx].reverse().find((t) => !t.bill);
-  const again = last ? `<button data-act="entry" data-cat="${last.cat}" data-amount="${last.amount}" data-note="${esc(last.note)}">Again: ${esc(last.note || catName(last.cat))} ${money(last.amount)}${pic(last.cat)}</button>` : '';
-  box.innerHTML = open ? again + [...state.categories].sort((a, b) => uses(b.id) - uses(a.id)).slice(0, 4)
-    .map((c) => `<button data-act="entry" data-cat="${c.id}">${esc(c.name)}${pic(c.id)}</button>`).join('') +
-    `<button data-act="entry">Something else${pic('c7')}</button><button data-act="received">Money came in${pic('money')}</button><button data-act="save">Save to bucket list${pic('left')}</button><button data-act="debt">I lent money${pic('money')}</button>` : '';
+  const tile = (attrs, icon, label) => `<button ${attrs}>${pic(icon)}<span>${label}</span></button>`;
+  const again = last ? `<button class="again" data-act="entry" data-cat="${last.cat}" data-amount="${last.amount}" data-note="${esc(last.note)}">${pic(last.cat)}<span>Again: ${esc(last.note || catName(last.cat))}</span><b>${money(last.amount)}</b></button>` : '';
+  const top = [...state.categories].sort((a, b) => uses(b.id) - uses(a.id)).slice(0, 5);
+  box.innerHTML = open ? `<h3>I spent on</h3><div class="tiles">${top.map((c) => tile(`data-act="entry" data-cat="${c.id}"`, c.id, esc(c.name))).join('')}${tile('data-act="entry"', 'c7', 'Something else')}</div>${again}
+    <h3>Money</h3><div class="tiles">${tile('data-act="received"', 'money', 'Came in')}${tile('data-act="save"', 'left', 'Save it')}${tile('data-act="debt"', 'money', 'I lent')}</div>` : '';
   box.hidden = !open;
   $('.fab').classList.toggle('open', open);
   $('.fab').setAttribute('aria-expanded', String(open));
@@ -491,6 +563,7 @@ const actions = {
         if (toMinor(d.amount) <= 0) return 'Type how much it was.';
         upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day), auto: d.auto === 'on', since: d.auto === 'on' ? (b?.auto && b.since) || today() : '', posted: b?.posted || '', wallet: d.wallet || '' });
       }, b && (() => remove('bills', b.id)));
+    if (!b) suggest('name', BILLS);
   },
   pay(el) {
     const b = state.bills.find((x) => x.id === el.dataset.id);
