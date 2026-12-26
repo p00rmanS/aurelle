@@ -6,6 +6,20 @@ const stored = (key) => { try { return localStorage.getItem(key); } catch { retu
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } };
 const remindersOn = () => 'Notification' in window && Notification.permission === 'granted' && stored(REMIND) === 'on';
 
+// Which reminders are wanted; all of them unless switched off.
+const NOTICES = [
+  ['bills', 'Bills due', 'Late, due today or due soon'],
+  ['payday', 'Payday', 'On the day your main pay is due'],
+  ['log', 'Daily log', 'An evening nudge if nothing is logged'],
+  ['recap', 'Weekly and monthly recap', 'A short summary of your spending'],
+];
+function notifyPrefs() {
+  let saved = {};
+  try { saved = JSON.parse(stored('aurelle.prefs')) || {}; } catch { /* use the defaults */ }
+  return Object.fromEntries(NOTICES.map(([key]) => [key, saved[key] !== false]));
+}
+const setNotifyPref = (key, on) => remember('aurelle.prefs', JSON.stringify({ ...notifyPrefs(), [key]: on }));
+
 // Unpaid bills that are late, due today or due in the next two days. Automatic bills record themselves.
 function billAlerts(now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth(), start = new Date(y, m, now.getDate());
@@ -40,11 +54,14 @@ function remind() {
     remember(`${REMIND}.${kind}`, stamp);
     show(title, body).catch(() => { /* the browser refused to show it */ });
   };
+  const wanted = notifyPrefs();
+  const main = mainSource();
+  if (wanted.payday && main && paydays(main, day, day).length) once('payday', 'It is payday', 'Check what you can spend until the next one.');
   const summary = recap();
-  if (summary) once('recap', summary.title, summary.text, summary.key);
+  if (wanted.recap && summary) once('recap', summary.title, summary.text, summary.key);
   const bills = billAlerts();
-  if (bills.length) once('bills', 'Bills to pay', bills.join('\n'));
-  if (new Date().getHours() >= 18 && state.tx.length && !state.tx.some((t) => t.date === day)) {
+  if (wanted.bills && bills.length) once('bills', 'Bills to pay', bills.join('\n'));
+  if (wanted.log && new Date().getHours() >= 18 && state.tx.length && !state.tx.some((t) => t.date === day)) {
     once('log', 'Did you spend today?', 'Add it now so your money stays right.');
   }
 }

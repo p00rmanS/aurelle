@@ -263,6 +263,12 @@ function charts() {
       ${sel.tx.length ? `<h2>Entries</h2><div class="card">${sel.tx.map(txRow).join('')}</div>` : ''}`;
   }
 
+const group = (title, rows, note = '') =>
+  `${title ? `<h2>${title}</h2>` : ''}<div class="group">${rows}</div>${note ? `<p class="note">${note}</p>` : ''}`;
+const navRow = (label, attrs, value = '') => `<button class="set" ${attrs}><span>${label}</span><small>${value}</small><b aria-hidden="true">›</b></button>`;
+const toggleRow = (label, text, key, on, off = false) =>
+  `<label class="set ${off ? 'dim' : ''}"><span>${label}<small>${text}</small></span><input type="checkbox" role="switch" class="switch" data-pref="${key}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
+
 const views = {
   home() {
     const f = figures();
@@ -313,17 +319,26 @@ const views = {
       <div class="actions"><button class="btn primary" data-act="goal">Create goal</button></div>`;
   },
   settings() {
-    return `<h2>Account</h2><p class="muted">You are using Aurelle as a guest.</p><div class="actions"><button class="btn" data-intro="signup">Sign up</button><button class="btn" data-intro="login">Log in</button><button class="btn" data-intro="replay">Take the tour</button></div>
-      <h2>My money</h2><p class="muted">Your income, savings and pay schedule.</p>
-      <div class="actions"><button class="btn" data-act="plan">Edit plan</button>${totalIncome() || state.tx.length || state.bills.length || state.sources.length || state.received.length || state.mode ? '' : '<button class="btn" data-act="sample">View a sample</button>'}</div>
-      <h2>Reminders</h2><p class="muted">Bills coming due, and an evening nudge to log your spending. They appear while Aurelle is open.</p>
-      <div class="actions"><button class="btn" data-act="reminders">${remindersOn() ? 'Disable reminders' : 'Enable reminders'}</button></div>
-      <h2>Currency</h2><select class="search" id="currency" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <p class="muted">Changes the symbol only. Amounts are not converted.</p>
-      <h2>Feedback</h2><p class="muted">Tell us what to fix.</p><div class="actions"><button class="btn" data-act="feedback">Send feedback</button></div>
-      <h2>Your data</h2><p class="muted">Stored only in this browser. Clearing browser data erases it, so export a backup now and then.</p>
-      <div class="actions"><button class="btn" data-act="export">Back up data</button><label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" hidden></label>
-      <button class="btn danger" data-act="wipe">Delete all data</button></div>`;
+    const empty = !(totalIncome() || state.tx.length || state.bills.length || state.sources.length || state.received.length || state.mode);
+    return `<h1 class="title">Settings</h1>
+      ${group('Account', navRow('Sign up', 'data-intro="signup"', 'Guest') + navRow('Log in', 'data-intro="login"'))}
+      ${group('My money', navRow('Pay schedule and savings', 'data-act="plan"') + (empty ? navRow('View a sample', 'data-act="sample"') : ''))}
+      ${group('Preferences', navRow('Notifications', 'data-act="open" data-view="notifications"', remindersOn() ? 'On' : 'Off') +
+        `<label class="set"><span>Currency</span><select id="currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`,
+        'Changing currency changes the symbol only.')}
+      ${group('Help', navRow('Take the tour', 'data-intro="replay"') + navRow('Send feedback', 'data-act="feedback"'))}
+      ${group('Your data', navRow('Back up data', 'data-act="export"') +
+        '<label class="set"><span>Restore backup</span><b aria-hidden="true">›</b><input type="file" id="import" accept=".json,application/json" hidden></label>' +
+        '<button class="set danger" data-act="wipe"><span>Delete all data</span></button>',
+        'Stored only in this browser. Back it up now and then.')}`;
+  },
+  notifications() {
+    const on = remindersOn();
+    const prefs = notifyPrefs();
+    return `<button class="back" data-act="open" data-view="settings">‹ Settings</button><h1 class="title">Notifications</h1>
+      ${group('', toggleRow('Allow notifications', 'Turn all reminders on or off', 'all', on))}
+      ${group('Tell me about', NOTICES.map(([key, name, text]) => toggleRow(name, text, key, on && prefs[key], !on)).join(''),
+        'These appear while Aurelle is open. Bills that are due also show on Home.')}`;
   },
 };
 
@@ -338,7 +353,7 @@ function results() {
 function render() {
   $('#monthName').textContent = cursor.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   $('#view').innerHTML = (loadError ? `<p class="over">${loadError}</p>` : '') + views[tab]();
-  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === (tab === 'notifications' ? 'settings' : tab) ? 'page' : 'false'));
 }
 
 const field = (label, name, value = '', attrs = '') =>
@@ -381,7 +396,7 @@ const actions = {
   acceptReminders() { closeAsk(); toggleReminders(); },
   hideRecap(el) { remember('aurelle.recap', el.dataset.key); render(); },
   quick() { showQuick($('#quick').hidden); },
-  reminders() { toggleReminders(); },
+  open(el) { tab = el.dataset.view; render(); window.scrollTo(0, 0); },
   period(el) { period = el.dataset.period; picked = null; render(); },
   pick(el) { picked = Number(el.dataset.i); render(); },
   month(el) { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(el.dataset.step), 1); picked = null; render(); },
@@ -477,6 +492,9 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'search') { query = e.target.value; $('#results').innerHTML = results(); }
 });
 document.addEventListener('change', async (e) => {
+  const pref = e.target.dataset.pref;
+  if (pref === 'all') toggleReminders();
+  else if (pref) { setNotifyPref(pref, e.target.checked); remind(); }
   if (e.target.id === 'currency') { state.currency = e.target.value; save(); }
   if (e.target.id === 'import' && e.target.files[0]) {
     try {
