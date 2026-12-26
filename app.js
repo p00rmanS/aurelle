@@ -2,6 +2,21 @@
 const KEY = 'aurelle.v1';
 const CURRENCIES = ['PHP', 'USD', 'EUR', 'GBP', 'SGD', 'AUD', 'CAD', 'JPY'];
 const CATS = ['Groceries', 'Eating out', 'Transport', 'Home', 'Health', 'Leisure', 'Shopping', 'Other'];
+// Line icons on a 24px grid, drawn like the tab bar.
+const ICONS = {
+  c0: '<path d="M4 9h16l-1.5 10a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1ZM9 9l2-5M15 9l-2-5"/>',
+  c1: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 4.5-3.5 9H17"/>',
+  c2: '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3M8.5 14.5h.01M15.5 14.5h.01"/>',
+  c3: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>',
+  c4: '<path d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 6.5 4.5 4.5 0 0 1 20.5 9c0 6-8.5 11-8.5 11Z"/>',
+  c5: '<path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4ZM14 6v12"/>',
+  c6: '<path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1ZM9 10V7a3 3 0 0 1 6 0v3"/>',
+  c7: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+  add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  left: '<path d="M4 7a2 2 0 0 1 2-2h11v4M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2ZM16 14.5h.01"/>',
+};
+const pic = (id) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[id] || ICONS.c7}</svg>`;
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -90,34 +105,15 @@ function figures() {
   return { tx, spend, paid, everyday, left, todayLeft, spent: sum(tx) };
 }
 
-function chart(f) {
-  const days = daysIn();
-  const last = today().startsWith(monthKey()) ? Number(today().slice(8)) : days;
-  let run = 0;
-  const points = [];
-  for (let d = 1; d <= last; d++) {
-    run += sum(f.spend.filter((t) => Number(t.date.slice(8)) === d));
-    points.push(run);
-  }
-  const max = Math.max(f.everyday, run, 1);
-  const x = (d) => ((d / days) * 300).toFixed(1);
-  const y = (v) => (110 - (Math.max(v, 0) / max) * 100).toFixed(1);
-  const line = [`0,${y(0)}`, ...points.map((v, i) => `${x(i + 1)},${y(v)}`)].join(' ');
-  return `<svg class="chart" viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Spending so far against plan">
-    <line x1="0" y1="${y(0)}" x2="300" y2="${y(f.everyday)}" stroke="var(--soft)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
-    <polyline points="${line}" fill="none" stroke="var(${run > f.everyday ? '--over' : '--gold'})" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-  </svg>`;
-}
-
 const txRow = (t) => `<button class="row" data-act="entry" data-id="${t.id}">
-  <div>${esc(t.note || catName(t.cat))}<small>${esc(catName(t.cat))} · ${t.date}</small></div><span class="num">${money(t.amount)}</span></button>`;
+  ${pic(t.cat)}<div>${esc(t.note || catName(t.cat))}<small>${esc(catName(t.cat))} · ${t.date}</small></div><span class="num">${money(t.amount)}</span></button>`;
 
 function catRows(f) {
   return state.categories.map((c) => {
     const used = sum(f.tx.filter((t) => t.cat === c.id));
     const over = c.limit && used > c.limit;
     const pct = c.limit ? Math.min(100, (used / c.limit) * 100) : 0;
-    return `<button class="row" data-act="category" data-id="${c.id}"><div>${esc(c.name)}
+    return `<button class="row" data-act="category" data-id="${c.id}">${pic(c.id)}<div>${esc(c.name)}
       <small class="${over ? 'over' : ''}">${c.limit ? (over ? `${money(used - c.limit)} over` : `${money(c.limit - used)} left`) : 'No limit set'}</small>
       <div class="bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div></div><span class="num">${money(used)}</span></button>`;
   }).join('');
@@ -174,21 +170,28 @@ const views = {
   home() {
     const f = figures();
     if (!plan().income && !state.tx.length && !state.bills.length) {
-      return `<div class="hero"><div class="big">Welcome.</div><p class="muted">Set your monthly income, then log what you spend.<br>Everything stays on this device.</p>
-        <div class="actions" style="justify-content:center"><button class="btn primary" data-act="plan">Set my income</button>
-        <button class="btn" data-act="sample">Try sample data</button></div></div>`;
+      return `<div class="hero"><div class="big">Hello</div><p class="muted">Let us start. It takes one minute.</p></div>
+        <div class="card"><div class="row"><b class="step">1</b><div>Type the money you get each month</div></div>
+        <div class="row"><b class="step">2</b><div>Tap “Add spending” every time you buy something</div></div>
+        <div class="row"><b class="step">3</b><div>See how much money is left</div></div></div>
+        <div class="actions center"><button class="btn primary" data-act="plan">Start: type my money</button>
+        <button class="btn" data-act="sample">Show me an example</button></div>`;
     }
     const due = state.bills.filter((b) => !f.paid.has(b.id)).sort((a, b) => a.day - b.day);
-    return `<div class="hero"><small>Left to spend this month</small><div class="big ${f.left < 0 ? 'over' : ''}">${money(f.left)}</div>
-      ${f.todayLeft === null ? '' : `<small class="${f.todayLeft < 0 ? 'over' : ''}">${f.todayLeft < 0 ? `${money(-f.todayLeft)} over today's share` : `${money(f.todayLeft)} left for today`}</small>`}</div>
-      ${chart(f)}
-      <div class="card stats"><div><small class="muted">Income</small><b>${money(plan().income)}</b></div>
-      <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">Saving</small><b>${money(plan().savings)}</b></div></div>
-      <div class="actions"><button class="btn" data-act="plan">Edit income and savings</button></div>
-      <h2>Bills due</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}</small></div>
-        <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Paid</button></div>`).join('') || '<div class="empty">Nothing due.</div>'}</div>
+    const used = f.everyday > 0 ? Math.min(100, Math.max(0, ((f.everyday - f.left) / f.everyday) * 100)) : 100;
+    const main = f.todayLeft === null
+      ? ['Money left this month', f.left]
+      : f.todayLeft < 0 ? ['Too much today, over by', -f.todayLeft] : ['You can spend today', f.todayLeft];
+    return `<div class="hero"><small>${main[0]}</small><div class="big ${f.left < 0 || (f.todayLeft ?? 0) < 0 ? 'over' : ''}">${money(main[1])}</div></div>
+      <div class="card pad"><div class="split"><span>Left this month</span><b class="${f.left < 0 ? 'over' : ''}">${money(f.left)}</b></div>
+      <div class="bar thick"><i class="${f.left < 0 ? 'over' : ''}" style="width:${used}%"></i></div></div>
+      <div class="card stats"><div><small class="muted">Money in</small><b>${money(plan().income)}</b></div>
+      <div><small class="muted">Spent</small><b>${money(f.spent)}</b></div><div><small class="muted">To save</small><b>${money(plan().savings)}</b></div></div>
+      <div class="actions"><button class="btn" data-act="plan">Change my money</button></div>
+      <h2>Bills to pay</h2><div class="card">${due.map((b) => `<div class="row"><div>${esc(b.name)}<small>Day ${b.day} · ${money(b.amount)}</small></div>
+        <button class="btn" data-act="bill" data-id="${b.id}">Edit</button><button class="btn" data-act="pay" data-id="${b.id}">Paid ✓</button></div>`).join('') || '<div class="empty">No bills to pay.</div>'}</div>
       <div class="actions"><button class="btn" data-act="bill">Add a bill</button></div>
-      <h2>Recent</h2><div class="card">${[...f.tx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(txRow).join('') || '<div class="empty">No entries yet. Tap + to add one.</div>'}</div>`;
+      <h2>Latest spending</h2><div class="card">${[...f.tx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(txRow).join('') || '<div class="empty">Nothing yet. Tap “Add spending”.</div>'}</div>`;
   },
   activity() {
     return `<input class="search" type="search" id="search" placeholder="Search note or category" value="${esc(query)}" aria-label="Search entries">
@@ -215,7 +218,8 @@ const views = {
       <div class="actions"><button class="btn primary" data-act="goal">New goal</button></div>`;
   },
   settings() {
-    return `<h2>Currency</h2><select class="search" id="currency" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    return `<h2>Account</h2><p class="muted">You are using Aurelle as a guest.</p><div class="actions"><button class="btn" data-intro="signup">Sign up</button><button class="btn" data-intro="login">Log in</button><button class="btn" data-intro="replay">How it works</button></div>
+      <h2>Currency</h2><select class="search" id="currency" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <p class="muted">Changes the symbol only. Amounts are not converted.</p>
       <h2>Your data</h2><p class="muted">Stored only in this browser. Clearing browser data erases it, so export a backup now and then.</p>
       <div class="actions"><button class="btn" data-act="export">Export backup</button><label class="btn">Import backup<input type="file" id="import" accept=".json,application/json" hidden></label>
@@ -264,19 +268,19 @@ const actions = {
   entry(el) {
     const t = state.tx.find((x) => x.id === el.dataset.id);
     const date = t?.date || (today().startsWith(monthKey()) ? today() : monthKey() + '-01');
-    sheet(t ? 'Edit expense' : 'New expense',
-      amountField('Amount', 'amount', t?.amount, 'amount') +
-      `<label class="field">Category<select name="cat">${state.categories.map((c) => `<option value="${c.id}" ${c.id === t?.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` +
-      field('Note', 'note', t?.note, 'maxlength="80"') + field('Date', 'date', date, 'type="date" required'),
+    sheet(t ? 'Change spending' : 'What did you spend?',
+      amountField('How much?', 'amount', t?.amount, 'amount') +
+      `<fieldset class="chips"><legend>What was it for?</legend>${state.categories.map((c, i) => `<label><input type="radio" name="cat" value="${c.id}" ${(t ? c.id === t.cat : i === 0) ? 'checked' : ''}><span>${pic(c.id)}${esc(c.name)}</span></label>`).join('')}</fieldset>` +
+      field('Note (you can skip this)', 'note', t?.note, 'maxlength="80"') + field('When?', 'date', date, 'type="date" required'),
       (d) => {
         const amount = toMinor(d.amount);
-        if (amount <= 0) return 'Enter an amount above zero.';
+        if (amount <= 0) return 'Type how much it was.';
         upsert(state.tx, { id: t?.id || uid(), bill: t?.bill || '', amount, cat: d.cat, note: d.note.trim(), date: d.date });
         cursor = new Date(Number(d.date.slice(0, 4)), Number(d.date.slice(5, 7)) - 1, 1);
       }, t && (() => remove('tx', t.id)));
   },
   plan() {
-    sheet('This month’s plan', amountField('Monthly income', 'income', plan().income) + amountField('Set aside for savings', 'savings', plan().savings),
+    sheet('My money this month', amountField('Money I get each month', 'income', plan().income) + amountField('Money I want to save', 'savings', plan().savings),
       (d) => { state.plans[monthKey()] = { income: toMinor(d.income), savings: toMinor(d.savings) }; });
   },
   category(el) {
@@ -289,7 +293,7 @@ const actions = {
     sheet(b ? 'Edit bill' : 'New bill', field('Name', 'name', b?.name, 'required maxlength="80"') + amountField('Amount', 'amount', b?.amount) +
       field('Due day of month', 'day', b?.day || 1, 'type="number" min="1" max="31" required'),
       (d) => {
-        if (toMinor(d.amount) <= 0) return 'Enter an amount above zero.';
+        if (toMinor(d.amount) <= 0) return 'Type how much it was.';
         upsert(state.bills, { id: b?.id || uid(), name: d.name.trim(), amount: toMinor(d.amount), day: Number(d.day) });
       }, b && (() => remove('bills', b.id)));
   },

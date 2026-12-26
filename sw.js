@@ -1,6 +1,6 @@
 // Network first, so updates show up; the cache is the offline fallback.
-const CACHE = 'aurelle-3';
-const FILES = ['./', 'index.html', 'styles.css?v=3', 'app.js?v=3', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'aurelle-5';
+const FILES = ['./', 'index.html', 'styles.css?v=5', 'app.js?v=5', 'intro.js?v=5', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) => e.waitUntil(
