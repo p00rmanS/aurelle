@@ -51,6 +51,8 @@ try {
 }
 
 let tab = 'home';
+let period = 'day';
+let picked = null; // selected bar; null means the latest
 let query = '';
 let cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
@@ -121,7 +123,54 @@ function catRows(f) {
   }).join('');
 }
 
+// The last few days, weeks (Monday first) or months, ending today or at the end of the viewed month.
+function buckets() {
+  const end = today().startsWith(monthKey()) ? new Date() : new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+  const y = end.getFullYear(), m = end.getMonth(), d = end.getDate();
+  const short = (x) => x.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const count = period === 'day' ? 7 : 6;
+  return Array.from({ length: count }, (_, i) => {
+    const back = count - 1 - i;
+    let from, to, label, title;
+    if (period === 'day') {
+      from = to = new Date(y, m, d - back);
+      label = from.toLocaleDateString(undefined, { weekday: 'short' });
+      title = from.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+    } else if (period === 'week') {
+      from = new Date(y, m, d - ((end.getDay() + 6) % 7) - back * 7);
+      to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+      label = short(from);
+      title = `${short(from)} to ${short(to)}`;
+    } else {
+      from = new Date(y, m - back, 1);
+      to = new Date(y, m - back + 1, 0);
+      label = from.toLocaleDateString(undefined, { month: 'short' });
+      title = from.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    }
+    const a = iso(from), b = iso(to);
+    const tx = state.tx.filter((t) => t.date >= a && t.date <= b).sort((p, q) => q.date.localeCompare(p.date));
+    return { label, title, tx, total: sum(tx) };
+  });
+}
+
 const views = {
+  reports() {
+    const list = buckets();
+    const i = picked ?? list.length - 1;
+    const sel = list[i];
+    const max = Math.max(...list.map((b) => b.total), 1);
+    const diff = i > 0 ? sel.total - list[i - 1].total : null;
+    const cats = state.categories.map((c) => ({ name: c.name, total: sum(sel.tx.filter((t) => t.cat === c.id)) }))
+      .filter((c) => c.total).sort((a, b) => b.total - a.total);
+    return `<div class="seg">${[['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) =>
+        `<button data-act="period" data-period="${k}" aria-pressed="${k === period}">${n}</button>`).join('')}</div>
+      <div class="hero"><small>${sel.title}</small><div class="big">${money(sel.total)}</div>
+      <small>${diff === null ? '&nbsp;' : diff === 0 ? `Same as the ${period} before` : `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than the ${period} before`}</small></div>
+      <div class="bars">${list.map((b, n) => `<button data-act="pick" data-i="${n}" aria-pressed="${n === i}" aria-label="${b.title}: ${money(b.total)}">
+        <span><i style="height:${(b.total / max) * 100}%"></i></span>${b.label}</button>`).join('')}</div>
+      <h2>Where it went</h2><div class="card">${cats.map((c) => `<div class="row"><div>${esc(c.name)}<div class="bar"><i style="width:${(c.total / sel.total) * 100}%"></i></div></div><span class="num">${money(c.total)}</span></div>`).join('') || '<div class="empty">No spending in this period.</div>'}</div>
+      ${sel.tx.length ? `<h2>Entries</h2><div class="card">${sel.tx.map(txRow).join('')}</div>` : ''}`;
+  },
   home() {
     const f = figures();
     if (!plan().income && !state.tx.length && !state.bills.length) {
@@ -208,7 +257,9 @@ const upsert = (list, item) => {
 const remove = (key, id) => { state[key] = state[key].filter((x) => x.id !== id); };
 
 const actions = {
-  month(el) { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(el.dataset.step), 1); render(); },
+  period(el) { period = el.dataset.period; picked = null; render(); },
+  pick(el) { picked = Number(el.dataset.i); render(); },
+  month(el) { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(el.dataset.step), 1); picked = null; render(); },
   close() { $('#sheet').close(); },
   entry(el) {
     const t = state.tx.find((x) => x.id === el.dataset.id);

@@ -35,9 +35,19 @@ svg.ring{width:220px;display:block;margin:8px auto}
 .field input.amount{font:36px Georgia,serif;text-align:center}
 .fab{position:fixed;right:max(18px,calc(50% - 262px));bottom:calc(74px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--gold);color:var(--bg);font-size:30px;box-shadow:0 8px 24px #0004}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;max-width:112px;padding:17px 2px;font-size:13px;color:var(--soft)}
+nav button{flex:1;max-width:96px;padding:17px 0;font-size:12px;color:var(--soft)}
 nav button[aria-current=page]{color:var(--gold);font-weight:600}
 dialog{width:min(520px,100%);border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);padding:20px}
 dialog::backdrop{background:#0008}
 dialog h3{margin:0;font:22px Georgia,serif}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg button{flex:1;padding:8px;border-radius:999px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bars{display:flex;gap:6px;margin-top:10px}
+.bars button{flex:1;min-width:0;padding:0;font-size:12px;color:var(--soft)}
+.bars span{display:flex;align-items:flex-end;height:120px;margin-bottom:6px}
+.bars i{display:block;width:100%;min-height:3px;border-radius:6px 6px 0 0;background:var(--line)}
+.bars button[aria-pressed=true]{color:var(--ink);font-weight:600}
+.bars button[aria-pressed=true] i{background:var(--gold)}
+.bars button:not([aria-pressed=true]) i{opacity:.9;background:color-mix(in srgb,var(--gold) 35%,var(--line))}
 .empty{text-align:center;color:var(--soft);padding:26px 0}
