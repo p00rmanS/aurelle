@@ -12,7 +12,8 @@ function recap(now = new Date()) {
     : [at(m, monday - 7), at(m, monday - 1), at(m, monday - 14), at(m, monday - 8)];
   const between = (a, b) => state.tx.filter((t) => t.date >= a && t.date <= b);
   const tx = between(from, to);
-  if (!tx.length) return null;
+  const listed = depositsBetween(from, to);
+  if (!tx.length && !listed) return null;
   const total = sum(tx), prior = sum(between(beforeFrom, beforeTo));
   const [top] = state.categories.map((c) => [c.name, sum(tx.filter((t) => t.cat === c.id))]).sort((a, b) => b[1] - a[1]);
   const pct = prior ? Math.round(((total - prior) / prior) * 100) : null;
@@ -20,7 +21,8 @@ function recap(now = new Date()) {
   return {
     key: `${monthly ? 'm' : 'w'}${from}`,
     title: monthly ? 'Your month in short' : 'Your week in short',
-    text: `You spent ${money(total)}${change}. Most went to ${top[0]}.`,
+    text: [tx.length ? `You spent ${money(total)}${change}. Most went to ${top[0]}.` : '',
+      listed ? `You put ${money(listed)} toward your bucket list.` : ''].filter(Boolean).join(' '),
   };
 }
 

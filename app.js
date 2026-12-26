@@ -31,7 +31,7 @@ const today = () => iso(new Date());
 const blank = () => ({
   currency: 'PHP',
   categories: CATS.map((name, i) => ({ id: 'c' + i, name, limit: 0 })),
-  tx: [], bills: [], goals: [], plans: {}, sources: [], received: [], mode: '', mainId: '', lastUntil: '',
+  tx: [], bills: [], goals: [], deposits: [], plans: {}, sources: [], received: [], mode: '', mainId: '', lastUntil: '',
 });
 
 // Amounts are stored as integer hundredths, so sums never drift.
@@ -53,7 +53,9 @@ function clean(raw) {
     .map((t) => ({ id: id(t.id), date: t.date, amount: num(t.amount), cat: id(t.cat), note: text(t.note), bill: t.bill ? id(t.bill) : '' }));
   s.bills = list(raw.bills).map((b) => ({ id: id(b.id), name: text(b.name), amount: num(b.amount), day: Math.min(31, Math.max(1, num(b.day))),
     auto: b.auto === true, since: /^\d{4}-\d{2}-\d{2}$/.test(b.since) ? b.since : '', posted: /^\d{4}-\d{2}$/.test(b.posted) ? b.posted : '' }));
-  s.goals = list(raw.goals).map((g) => ({ id: id(g.id), name: text(g.name), target: num(g.target), saved: num(g.saved) }));
+  s.goals = list(raw.goals).map((g) => ({ id: id(g.id), name: text(g.name), target: num(g.target), saved: num(g.saved), date: /^\d{4}-\d{2}-\d{2}$/.test(g.date) ? g.date : '' }));
+  s.deposits = list(raw.deposits).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+    .map((d) => ({ id: id(d.id), goal: id(d.goal), amount: num(d.amount), date: d.date }));
   for (const [k, p] of Object.entries(raw.plans || {})) {
     if (/^\d{4}-\d{2}$/.test(k) && p) s.plans[k] = { income: num(p.income), savings: num(p.savings) };
   }
@@ -144,7 +146,9 @@ function figures() {
   const billsPaid = sum(tx.filter((t) => t.bill));
   const billsDue = sum(state.bills.filter((b) => !paid.has(b.id)));
   const spend = tx.filter((t) => !t.bill);
-  const everyday = totalIncome() - plan().savings - billsPaid - billsDue;
+  // Money put into the bucket list counts toward the savings plan; anything beyond it also leaves what can be spent.
+  const aside = Math.max(plan().savings, depositsBetween(`${monthKey()}-01`, `${monthKey()}-31`));
+  const everyday = totalIncome() - aside - billsPaid - billsDue;
   const left = everyday - sum(spend);
   const now = today();
   let todayLeft = null;
@@ -210,7 +214,7 @@ function buckets() {
       pb = new Date(pa.getFullYear(), pa.getMonth(), pa.getDate() + (period === 'day' ? 0 : passed));
     }
     const prior = sum(state.tx.filter((t) => t.date >= iso(pa) && t.date <= iso(pb)));
-    return { label, title, tx, total: sum(tx), prior, running: now >= a && now <= b };
+    return { label, title, tx, total: sum(tx), saved: state.deposits.filter((s) => s.date >= a && s.date <= b), prior, running: now >= a && now <= b };
   });
 }
 
@@ -228,7 +232,8 @@ function statistics(f) {
   const income = totalIncome();
   if (!income) return '';
   const share = (n) => Math.round((n / income) * 100);
-  const kept = income - f.spent;
+  const listed = depositsBetween(`${monthKey()}-01`, `${monthKey()}-31`);
+  const kept = income - f.spent - listed;
   const used = sum(f.spend);
   const now = today().slice(0, 7);
   const passed = monthKey() < now ? 1 : monthKey() > now ? 0 : Number(today().slice(8)) / daysIn();
@@ -242,7 +247,7 @@ function statistics(f) {
   const line = (name, amount, cls) => `<div class="row"><div><div class="split"><span>${name}</span><b class="num">${share(amount)}%</b></div>
     <div class="bar"><i class="${cls}" style="width:${Math.min(100, Math.max(0, share(amount)))}%"></i></div><small>${money(amount)} of ${money(income)}</small></div></div>`;
   return `<h2>How am I doing?</h2><div class="card"><div class="row"><div><b class="pill ${tone}">${word}</b><small>${why}</small></div></div>
-    ${line('Spent', f.spent, '')}${line('Not spent yet', kept, 'good')}${line('Plan to save', savings, 'good')}
+    ${line('Spent', f.spent, '')}${listed ? line('Bucket list', listed, 'good') : ''}${line('Not spent yet', kept, 'good')}${line('Plan to save', savings, 'good')}
     <div class="row"><small>A common guide is to save 20% of your money. ${share(savings) >= 20 ? 'Your plan meets it.' : `Your plan is ${share(savings)}%.`}</small></div></div>`;
 }
 
@@ -256,10 +261,12 @@ function charts() {
     return `<div class="seg">${[['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) =>
         `<button data-act="period" data-period="${k}" aria-pressed="${k === period}">${n}</button>`).join('')}</div>
       <div class="hero"><small>${sel.title}</small><div class="big">${money(sel.total)}</div>
-      ${change(sel)}</div>
+      ${change(sel)}${sel.saved.length ? `<small class="kept">${money(sum(sel.saved))} put toward your bucket list</small>` : ''}</div>
       <div class="bars">${list.map((b, n) => `<button data-act="pick" data-i="${n}" aria-pressed="${n === i}" aria-label="${b.title}: ${money(b.total)}">
         <span><i style="height:${(b.total / max) * 100}%"></i></span>${b.label}</button>`).join('')}</div>
       <h2>Where it went</h2><div class="card">${cats.map((c) => `<div class="row"><div>${esc(c.name)}<div class="bar"><i style="width:${(c.total / sel.total) * 100}%"></i></div></div><span class="num">${money(c.total)}</span></div>`).join('') || '<div class="empty">No spending in this period.</div>'}</div>
+      ${sel.saved.length ? `<h2>Bucket list</h2><div class="card">${state.goals.map((g) => [g, sum(sel.saved.filter((s) => s.goal === g.id))]).filter(([, n]) => n)
+        .map(([g, n]) => `<button class="row" data-act="open" data-view="goals">${pic('left')}<div>${esc(g.name)}<small>${money(g.saved)} of ${money(g.target)}</small></div><span class="num">${money(n)}</span></button>`).join('')}</div>` : ''}
       ${sel.tx.length ? `<h2>Entries</h2><div class="card">${sel.tx.map(txRow).join('')}</div>` : ''}`;
   }
 
@@ -313,11 +320,7 @@ const views = {
       <text x="21" y="22.5" text-anchor="middle" font-size="4" font-family="Georgia" fill="var(--ink)">${esc(money(total))}</text></svg>
       <h2>Tap a category to set its limit</h2><div class="card">${catRows(f)}</div><div class="actions"><button class="btn" data-act="newCategory">Add category</button></div>`;
   },
-  goals() {
-    return `<h2>Savings goals</h2><div class="card">${state.goals.map((g) => `<button class="row" data-act="goal" data-id="${g.id}"><div>${esc(g.name)}
-      <small>${money(g.saved)} of ${money(g.target)}</small><div class="bar"><i style="width:${g.target ? Math.min(100, (g.saved / g.target) * 100) : 0}%"></i></div></div></button>`).join('') || '<div class="empty">No goals yet.</div>'}</div>
-      <div class="actions"><button class="btn primary" data-act="goal">Create goal</button></div>`;
-  },
+  goals() { return dreamsView(); },
   settings() {
     const empty = !(totalIncome() || state.tx.length || state.bills.length || state.sources.length || state.received.length || state.mode);
     return `<h1 class="title">Settings</h1>
@@ -347,7 +350,9 @@ function results() {
   const list = monthTx().filter((t) => !q || `${t.note} ${catName(t.cat)} ${t.amount / 100}`.toLowerCase().includes(q))
     .sort((a, b) => b.date.localeCompare(a.date));
   const got = state.received.filter((r) => r.date.startsWith(monthKey()) && (!q || r.note.toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
-  return `${got.length ? `<h2>Money received · ${money(sum(got))}</h2><div class="card">${got.map((r) => `<button class="row" data-act="received" data-id="${r.id}">${pic('money')}<div>${esc(r.note || 'Money received')}<small>${r.date}</small></div><span class="num">+${money(r.amount)}</span></button>`).join('')}</div>` : ''}<h2>${list.length} entries · ${money(sum(list))}</h2><div class="card">${list.map(txRow).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
+  const put = state.deposits.filter((d) => d.date.startsWith(monthKey()) && !q).sort((a, b) => b.date.localeCompare(a.date));
+  const dreams = put.length ? `<h2>Saved to bucket list · ${money(sum(put))}</h2><div class="card">${put.map((d) => `<button class="row" data-act="deposit" data-id="${d.id}">${pic('left')}<div>${esc(state.goals.find((g) => g.id === d.goal)?.name || 'Bucket list')}<small>${d.date}</small></div><span class="num">${money(d.amount)}</span></button>`).join('')}</div>` : '';
+  return `${dreams}${got.length ? `<h2>Money received · ${money(sum(got))}</h2><div class="card">${got.map((r) => `<button class="row" data-act="received" data-id="${r.id}">${pic('money')}<div>${esc(r.note || 'Money received')}<small>${r.date}</small></div><span class="num">+${money(r.amount)}</span></button>`).join('')}</div>` : ''}<h2>${list.length} entries · ${money(sum(list))}</h2><div class="card">${list.map(txRow).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
 }
 
 function render() {
@@ -383,7 +388,7 @@ function showQuick(open) {
   const again = last ? `<button data-act="entry" data-cat="${last.cat}" data-amount="${last.amount}" data-note="${esc(last.note)}">Again: ${esc(last.note || catName(last.cat))} ${money(last.amount)}${pic(last.cat)}</button>` : '';
   box.innerHTML = open ? again + [...state.categories].sort((a, b) => uses(b.id) - uses(a.id)).slice(0, 4)
     .map((c) => `<button data-act="entry" data-cat="${c.id}">${esc(c.name)}${pic(c.id)}</button>`).join('') +
-    `<button data-act="entry">Something else${pic('c7')}</button><button data-act="received">Money came in${pic('money')}</button>` : '';
+    `<button data-act="entry">Something else${pic('c7')}</button><button data-act="received">Money came in${pic('money')}</button><button data-act="save">Save to bucket list${pic('left')}</button>` : '';
   box.hidden = !open;
   $('.fab').classList.toggle('open', open);
   $('.fab').setAttribute('aria-expanded', String(open));
@@ -446,14 +451,9 @@ const actions = {
     state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: state.categories.find((c) => c.name === 'Home')?.id || state.categories[0].id, note: b.name, date });
     save();
   },
-  goal(el) {
-    const g = state.goals.find((x) => x.id === el.dataset.id);
-    sheet(g ? 'Edit goal' : 'New goal', field('Name', 'name', g?.name, 'required maxlength="80"') + amountField('Target', 'target', g?.target) + amountField('Saved so far', 'saved', g?.saved),
-      (d) => {
-        if (toMinor(d.target) <= 0) return 'Enter a target above zero.';
-        upsert(state.goals, { id: g?.id || uid(), name: d.name.trim(), target: toMinor(d.target), saved: toMinor(d.saved) });
-      }, g && (() => remove('goals', g.id)));
-  },
+  goal(el) { dreamSheet(state.goals.find((x) => x.id === el.dataset.id), el.dataset.name); },
+  save(el) { depositSheet(el.dataset.id); },
+  deposit(el) { takeBack(el.dataset.id); },
   sample() {
     tab = 'home';
     const day = (n) => `${monthKey()}-${pad(Math.max(1, Math.min(n, new Date().getDate())))}`;
@@ -467,7 +467,7 @@ const actions = {
       .forEach(([note, amount, cat, d]) => state.tx.push({ id: uid(), note, amount, cat, date: day(d), bill: '' }));
     state.categories[0].limit = 800000;
     state.categories[1].limit = 400000;
-    state.goals.push({ id: uid(), name: 'Emergency fund', target: 10000000, saved: 2500000 });
+    state.goals.push({ id: uid(), name: 'Emergency fund', target: 10000000, saved: 2500000, date: `${new Date().getFullYear() + 1}-12-15` });
     save();
   },
   export() {

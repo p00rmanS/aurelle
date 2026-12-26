@@ -88,7 +88,8 @@ function payFigures() {
   if (state.mode === 'daily') {
     const earned = receivedBetween(now, now) + scheduledBetween(now, now);
     const month = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    const keep = Math.round((sum(state.bills) + savingsNow()) / month);
+    const share = Math.round(savingsNow() / month);
+    const keep = Math.round(sum(state.bills) / month) + Math.max(share, depositsBetween(now, now));
     const left = earned - keep - spentToday;
     return {
       everyday: earned - keep, left, todayLeft: left,
@@ -103,9 +104,10 @@ function payFigures() {
     const expired = state.lastUntil < now;
     const until = expired ? iso(new Date(date.getFullYear(), date.getMonth() + 1, 0)) : state.lastUntil;
     const spent = sum(state.tx.filter((t) => t.date >= first && t.date <= now));
-    const cash = receivedBetween(first, now) + scheduledBetween(first, now) - spent;
+    const cash = receivedBetween(first, now) + scheduledBetween(first, now) - spent - depositsBetween(first, now);
     const bills = billsBetween(monthStart(), until, true); // includes bills already late
-    const keep = bills + Math.min(savingsNow(), Math.max(0, cash - bills));
+    const owed = Math.max(0, savingsNow() - depositsBetween(monthStart(), now));
+    const keep = bills + Math.min(owed, Math.max(0, cash - bills));
     const left = cash - keep;
     const days = daysBetween(date, parseDate(until)) + 1;
     return {
@@ -121,7 +123,7 @@ function payFigures() {
   // Only money that has arrived counts; a payday still ahead is not spendable.
   const income = main.amount + scheduledBetween(from, now, main) + receivedBetween(from, now);
   const perPay = { weekly: 12 / 52, biweekly: 12 / 26, semi: 1 / 2, monthly: 1 }[main.freq];
-  const everyday = income - Math.round(savingsNow() * perPay) - billsBetween(from, last);
+  const everyday = income - Math.max(Math.round(savingsNow() * perPay), depositsBetween(from, now)) - billsBetween(from, last);
   const spend = spendBetween(from, last);
   const left = everyday - sum(spend);
   const days = daysBetween(date, parseDate(next));

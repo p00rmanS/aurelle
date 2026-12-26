@@ -15,6 +15,7 @@ Run that from the folder that contains `aurelle`, then open http://localhost:517
 - `notify.js`: bill and daily reminders (only while the app is open)
 - `insights.js`: feedback sharing, weekly and monthly recap, reminder offer
 - `pay.js`: pay schedules, money received, and the amount for today
+- `dreams.js`: the bucket list, its jars and money set aside
 - `manifest.json`, `sw.js`, icons: install and offline support
 
 ## Put it online
