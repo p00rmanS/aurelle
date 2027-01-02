@@ -1,6 +1,6 @@
 // Network first, so updates show up; the cache is the offline fallback.
-const CACHE = 'aurelle-32';
-const FILES = ['./', 'index.html', 'styles.css?v=32', 'app.js?v=32', 'pay.js?v=32', 'dreams.js?v=32', 'demo.js?v=32', 'wallets.js?v=32', 'utang.js?v=32', 'calendar.js?v=32', 'notify.js?v=32', 'insights.js?v=32', 'intro.js?v=32', 'manifest.json', 'icon.svg', 'logos/bdo.png', 'logos/bpi.png', 'logos/cimb.png', 'logos/gcash.png', 'logos/gotyme.png', 'logos/grabpay.png', 'logos/landbank.png', 'logos/maribank.png', 'logos/maya.png', 'logos/metrobank.png', 'logos/paypal.png', 'logos/pnb.png', 'logos/rcbc.png', 'logos/securitybank.png', 'logos/shopeepay.png', 'logos/tonik.png', 'logos/unionbank.png', 'logos/uniondigital.png', 'logos/wise.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'aurelle-33';
+const FILES = ['./', 'index.html', 'styles.css?v=33', 'app.js?v=33', 'pay.js?v=33', 'dreams.js?v=33', 'demo.js?v=33', 'wallets.js?v=33', 'utang.js?v=33', 'calendar.js?v=33', 'forecast.js?v=33', 'notify.js?v=33', 'insights.js?v=33', 'intro.js?v=33', 'manifest.json', 'icon.svg', 'logos/bdo.png', 'logos/bpi.png', 'logos/cimb.png', 'logos/gcash.png', 'logos/gotyme.png', 'logos/grabpay.png', 'logos/landbank.png', 'logos/maribank.png', 'logos/maya.png', 'logos/metrobank.png', 'logos/paypal.png', 'logos/pnb.png', 'logos/rcbc.png', 'logos/securitybank.png', 'logos/shopeepay.png', 'logos/tonik.png', 'logos/unionbank.png', 'logos/uniondigital.png', 'logos/wise.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) => e.waitUntil(

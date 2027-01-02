@@ -324,8 +324,8 @@ const views = {
         <div class="bar thick"><i class="${bad ? 'over' : ''}" style="width:${bar}%"></i></div>
         <small class="muted">${pay ? pay.note : `${money(v.left)} left this month`}</small></div>`
       : '';
-    const lead = `${billAlerts().map((a) => `<p class="alert">${esc(a)}</p>`).join('')}${recapCard()}${top}`;
-    const glances = `${walletsGlance()}${utangGlance()}${dreamsGlance()}`;
+    const lead = `${attentionCard()}${recapCard()}${top}`;
+    const glances = `${walletsGlance()}${forecastCard()}${utangGlance()}${dreamsGlance()}`;
     const report = `${charts()}${statistics(f)}`;
     const records = `
       <h2>My money</h2>
@@ -567,7 +567,9 @@ const actions = {
   },
   pay(el) {
     const b = state.bills.find((x) => x.id === el.dataset.id);
-    const date = today().startsWith(monthKey()) ? today() : `${monthKey()}-${pad(Math.min(b.day, daysIn()))}`;
+    // From Needs attention the button carries its due date, whichever month is on screen.
+    const due = el.dataset.date;
+    const date = due ? (due.startsWith(today().slice(0, 7)) ? today() : due) : today().startsWith(monthKey()) ? today() : `${monthKey()}-${pad(Math.min(b.day, daysIn()))}`;
     state.tx.push({ id: uid(), bill: b.id, amount: b.amount, cat: state.categories.find((c) => c.name === 'Home')?.id || state.categories[0].id, note: b.name, date, wallet: b.wallet || defaultWallet() });
     save();
   },

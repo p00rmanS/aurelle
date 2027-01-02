@@ -229,3 +229,4 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 .calmonths{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0 2px}
 .calmonths button{height:34px;padding:0;border:1px solid var(--line);border-radius:10px;font-size:13px}
 .calmonths button[aria-pressed=true]{border-color:var(--gold);background:var(--gold);color:var(--bg);font-weight:700}
+#view .card+.card{margin-top:10px}

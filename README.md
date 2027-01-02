@@ -20,6 +20,7 @@ Run that from the folder that contains `aurelle`, then open http://localhost:517
 - `wallets.js`: where the money sits
 - `utang.js`: money lent and borrowed
 - `calendar.js`: the drop-down calendar under the month
+- `forecast.js`: Needs attention and the money forecast
 - `logos/`: website icons of e-wallets and banks (their trademarks)
 - `manifest.json`, `sw.js`, icons: install and offline support
 
